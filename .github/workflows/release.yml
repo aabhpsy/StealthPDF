@@ -4,12 +4,13 @@ name: Release
 # corresponding source archive and hashes, and attaches them to a GitHub release.
 #
 # Why this exists: releases used to be produced locally by release.ps1, which published a
-# bare StealthPDF.exe. That publish output never contained TwainHelper\ or PdfHelper\, so
+# bare StealthPDF.exe. That publish output never contained the helper folders, so
 # every released copy shipped without TWAIN scanning or PDF compression. Building here means
 # the artifact is produced the same way every time, from a commit anyone can inspect.
 #
-# Signing runs on SignPath and is skipped automatically until the secrets are configured, so
-# a dry run works end to end today and starts signing the moment the project is approved.
+# Signing runs on SignPath and is skipped automatically until the secrets are configured. A tag
+# push always produces a DRAFT release, signed or not, so nothing reaches users until the
+# maintainer reviews and publishes it. Unsigned drafts say so in their notes.
 
 on:
   push:
@@ -30,6 +31,8 @@ concurrency:
 
 permissions:
   contents: write
+  id-token: write       # build provenance attestations
+  attestations: write
 
 jobs:
   package:
@@ -70,12 +73,6 @@ jobs:
           "version=$v" | Out-File $env:GITHUB_OUTPUT -Append
           Write-Host "Building StealthPDF $v"
 
-      # ~55 MB of portable Python + PyMuPDF. Deliberately not in git, so it is rebuilt here.
-      # Without it the published tree has no PDF compression, and the csproj emits a warning.
-      - name: Fetch PdfHelper bundle (portable Python + PyMuPDF)
-        shell: pwsh
-        run: .\PdfHelper\fetch-pdfhelper.ps1
-
       - name: Restore
         run: dotnet restore StealthPDF.csproj
 
@@ -83,7 +80,7 @@ jobs:
         run: dotnet publish StealthPDF.csproj -c Release -p:PublishProfile=FolderProfile1 --no-restore
 
       # Fail loudly rather than shipping another crippled build. This is the exact regression
-      # that made TWAIN scanning and compression dead in every previous release.
+      # that made TWAIN scanning dead in every previous release.
       - name: Verify the publish tree is complete
         shell: pwsh
         run: |
@@ -91,9 +88,7 @@ jobs:
           $required = @(
             "$pub\StealthPDF.exe",
             "$pub\TwainHelper\StealthPDF.TwainHelper.exe",
-            "$pub\TwainHelper\NTwain.dll",
-            "$pub\PdfHelper\compress_pdf.py",
-            "$pub\PdfHelper\python\python.exe"
+            "$pub\TwainHelper\NTwain.dll"
           )
           $missing = $required | Where-Object { -not (Test-Path $_) }
           if ($missing) { throw "Publish output incomplete:`n" + ($missing -join "`n") }
@@ -194,17 +189,6 @@ jobs:
           Copy-Item "THIRD-PARTY-NOTICES.txt" dist\ -Force
           Copy-Item "LICENSE" dist\ -Force
 
-          # PyMuPDF and the MuPDF inside it are AGPL-3.0-or-commercial and we ship their compiled
-          # binaries, so their corresponding source has to accompany the release. StealthPDF's own
-          # source archive cannot carry it: bundle-source.ps1 builds from `git ls-files` and the
-          # PdfHelper bundle is deliberately untracked. fetch-pdfhelper.ps1 downloads the pinned
-          # sdist, hash-checked against PyPI, into PdfHelper\source - ship it as its own asset.
-          if (-not (Test-Path "PdfHelper\source")) {
-            throw "PdfHelper\source is missing - the AGPL corresponding source was not fetched."
-          }
-          Compress-Archive -Path "PdfHelper\source\*" `
-                           -DestinationPath "dist\StealthPDF-$v-thirdparty-src.zip" -Force
-
       - name: Generate SBOM
         shell: pwsh
         run: |
@@ -222,6 +206,15 @@ jobs:
           Get-Content SHA256SUMS.txt
           Pop-Location
 
+      # Free for public repositories. Lets anyone check a download came from this workflow
+      # and this commit: gh attestation verify <file> --repo aabhpsy/StealthPDF
+      - name: Attest build provenance
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: |
+            dist/StealthPDF-Setup-*.exe
+            dist/StealthPDF-Portable-*.zip
+
       - name: Upload build artifacts
         uses: actions/upload-artifact@v4
         with:
@@ -230,7 +223,7 @@ jobs:
           if-no-files-found: error
 
       - name: Create GitHub release
-        if: startsWith(github.ref, 'refs/tags/v') && steps.signing.outputs.configured == 'true'
+        if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
           files: dist/*
@@ -244,10 +237,12 @@ jobs:
             | `StealthPDF-Setup-${{ steps.ver.outputs.version }}.exe` | Normal installation, per user, no admin rights needed |
             | `StealthPDF-Portable-${{ steps.ver.outputs.version }}.zip` | Run from a folder or a USB stick, nothing written outside it |
             | `StealthPDF-${{ steps.ver.outputs.version }}-src.zip` | StealthPDF's own source, as GPLv3 requires |
-            | `StealthPDF-${{ steps.ver.outputs.version }}-thirdparty-src.zip` | Source for the bundled AGPL components (PyMuPDF and MuPDF) |
             | `SBOM.spdx.json` | Software bill of materials for everything in the build |
 
-            Verify your download against `SHA256SUMS.txt`.
+            ${{ steps.signing.outputs.configured == 'true' && 'The installer and the app are code-signed.' || '**This build is not code-signed yet.** Windows SmartScreen will warn before it runs.' }}
 
-            StealthPDF is GPLv3. You can always build it yourself from source at no cost -
-            paying for the official build is for the packaged, signed, supported copy.
+            Verify your download against `SHA256SUMS.txt`, or check it was built by this repository's
+            release workflow with `gh attestation verify <file> --repo aabhpsy/StealthPDF`.
+
+            StealthPDF is free and open source (GPLv3), with no account, no telemetry and no uploads.
+            If it saves you time, you can support the project: see "Support StealthPDF" in the README.

@@ -4,10 +4,9 @@ name: CI
 # change that breaks compilation or a test is caught before it merges.
 #
 # StealthPDF is a .NET Framework 4.8 WPF x64 app, so this must run on Windows.
-# All build-required resources (embedded traineddata, icons, fonts, manifest)
-# are tracked in git. The PyMuPDF PdfHelper bundle is NOT in git, but its build
-# copy step is guarded by Condition="Exists(...)" in the csproj, so its absence
-# does not fail the build. The TWAIN helper (x86) is built by the main project's
+# All build-required resources (icons, fonts, manifest) are tracked in git.
+# PDF compression is plain C# inside the app, so there is no external helper to
+# fetch. The TWAIN helper (x86) is built by the main project's
 # CopyTwainHelperOutput target during the app build.
 
 on:

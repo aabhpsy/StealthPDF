@@ -60,6 +60,10 @@ namespace StealthPDF
             AppDomain.CurrentDomain.UnhandledException      += OnDomainException;
             TaskScheduler.UnobservedTaskException           += OnUnobservedTaskException;
 
+            // Must run before the first XFont is created: lets PdfSharpCore use .ttc fonts (Yu Gothic,
+            // Microsoft YaHei, ...) so Japanese, Chinese and Korean text is written correctly.
+            StealthPDF.Services.Fonts.SystemFontResolver.Install();
+
             base.OnStartup(e);
 
             if (!CheckPdfiumIntegrity()) { Shutdown(2); return; }
@@ -477,7 +481,7 @@ namespace StealthPDF
             return new Button
             {
                 Content                  = "",
-                FontFamily               = new FontFamily("Segoe MDL2 Assets"),
+                FontFamily               = UiKit.IconFont,
                 FontSize                 = 11,
                 Width                    = 46,
                 BorderThickness          = new Thickness(0),
@@ -831,7 +835,7 @@ namespace StealthPDF
             var closeBtn = new Button
             {
                 Content                  = "\uE711",
-                FontFamily               = new FontFamily("Segoe MDL2 Assets"),
+                FontFamily               = UiKit.IconFont,
                 FontSize                 = 11,
                 Width                    = 46,
                 BorderThickness          = new Thickness(0),
@@ -1194,20 +1198,32 @@ namespace StealthPDF
                 Foreground = accent,
                 TextDecorations = null
             };
-            logoHl.Click += (_, _) => OpenUrl("https://stealthpdf.com");
+            logoHl.Click += (_, _) => OpenUrl(StealthPDF.Services.ProjectLinks.Website);
             logo.Inlines.Add(logoHl);
 
             // Tagline linking to the open-source project on GitHub.
-            var tagline = new TextBlock { FontSize = 11, Margin = new Thickness(0, 0, 0, 16) };
+            var tagline = new TextBlock { FontSize = 11, Margin = new Thickness(0, 0, 0, 16), TextWrapping = TextWrapping.Wrap, MaxWidth = 380 };
             tagline.Inlines.Add(new Run("A private, offline PDF editor for Windows. Open source on ") { Foreground = fgDim });
             var ktHl = new Hyperlink(new Run("GitHub"))
             {
                 Foreground = accent,
                 TextDecorations = null
             };
-            ktHl.Click += (_, _) => OpenUrl("https://github.com/aabhpsy/StealthPDF");
+            ktHl.Click += (_, _) => OpenUrl(StealthPDF.Services.ProjectLinks.Source);
             tagline.Inlines.Add(ktHl);
             tagline.Inlines.Add(new Run(".") { Foreground = fgDim });
+            if (!string.IsNullOrEmpty(StealthPDF.Services.ProjectLinks.Donate))
+            {
+                tagline.Inlines.Add(new Run(" Free forever. If it helps you, ") { Foreground = fgDim });
+                var donateHl = new Hyperlink(new Run("support the project"))
+                {
+                    Foreground = accent,
+                    TextDecorations = null
+                };
+                donateHl.Click += (_, _) => OpenUrl(StealthPDF.Services.ProjectLinks.Donate);
+                tagline.Inlines.Add(donateHl);
+                tagline.Inlines.Add(new Run(".") { Foreground = fgDim });
+            }
 
             var body = new StackPanel { Margin = new Thickness(16, 16, 16, 20) };
             body.Children.Add(logo);
@@ -1352,14 +1368,14 @@ namespace StealthPDF
                 }
                 try { File.SetAttributes(InstallExe, FileAttributes.Normal); } catch { }
 
-                // Helper folders. TwainHelper (the out-of-process x86 TWAIN bridge) and PdfHelper
-                // (portable Python + PyMuPDF) are both resolved at runtime from AppContext.BaseDirectory,
-                // so an install that copied only the EXE silently lost TWAIN scanning and PDF compression.
+                // Helper folders. TwainHelper (the out-of-process x86 TWAIN bridge) is resolved at runtime
+                // from AppContext.BaseDirectory, so an install that copied only the EXE silently lost TWAIN
+                // scanning.
                 // Copy whatever sits beside the running EXE. A bare-EXE download has nothing to copy, and
                 // is reported below rather than left to fail later at the point of use.
                 string srcDir = Path.GetDirectoryName(src) ?? "";
                 var helperProblems = new List<string>();
-                foreach (string helper in new[] { "TwainHelper", "PdfHelper" })
+                foreach (string helper in new[] { "TwainHelper" })
                 {
                     string from = Path.Combine(srcDir, helper);
                     if (!Directory.Exists(from)) { helperProblems.Add(helper); continue; }

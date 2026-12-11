@@ -521,7 +521,7 @@ private void DrawStampsOnDocument(int? onlyPage = null) => DrawStampsIntoDoc(_do
                 .Replace("{n}", number.ToString()).Replace("{N}", total.ToString());
             if (text.Length == 0) return;
 
-            var font = new XFont("Segoe UI", Math.Max(1, spec.NumFontPt), XFontStyle.Regular);
+            var font = new XFont(StealthPDF.Services.Fonts.TextFontFallback.ForText("Segoe UI", text), Math.Max(1, spec.NumFontPt), XFontStyle.Regular);
             var c = spec.NumColor;
             var brush = new XSolidBrush(XColor.FromArgb(255, c.R, c.G, c.B));
             var size = gfx.MeasureString(text, font);
@@ -557,7 +557,9 @@ private void DrawStampsOnDocument(int? onlyPage = null) => DrawStampsIntoDoc(_do
             else
             {
                 if (string.IsNullOrEmpty(spec.WmText)) return;
-                try { font = new XFont(string.IsNullOrWhiteSpace(spec.WmFont) ? "Segoe UI" : spec.WmFont, Math.Max(1, spec.WmFontPt), XFontStyle.Bold); }
+                string wmFamily = StealthPDF.Services.Fonts.TextFontFallback.ForText(
+                    string.IsNullOrWhiteSpace(spec.WmFont) ? "Segoe UI" : spec.WmFont, spec.WmText);
+                try { font = new XFont(wmFamily, Math.Max(1, spec.WmFontPt), XFontStyle.Bold); }
                 catch { font = new XFont("Segoe UI", Math.Max(1, spec.WmFontPt), XFontStyle.Bold); }
                 var size = gfx.MeasureString(spec.WmText, font);
                 w = size.Width; h = size.Height;
@@ -595,8 +597,10 @@ private void DrawStampsOnDocument(int? onlyPage = null) => DrawStampsIntoDoc(_do
         {
             double basePt = 10 * spec.CertScale;
             var brush = new XSolidBrush(XColor.FromArgb(255, spec.CertColor.R, spec.CertColor.G, spec.CertColor.B));
-            var labelFont = new XFont("Segoe UI", basePt, XFontStyle.Bold);
-            var nameFont  = new XFont("Segoe UI", basePt * 1.05, XFontStyle.Regular);
+            // Labels and names may be in any language (a Japanese company name, a Nepali signatory).
+            string certFamily = StealthPDF.Services.Fonts.TextFontFallback.ForText("Segoe UI", spec.CertLabel + spec.CertName);
+            var labelFont = new XFont(certFamily, basePt, XFontStyle.Bold);
+            var nameFont  = new XFont(certFamily, basePt * 1.05, XFontStyle.Regular);
             var dateFont  = new XFont("Segoe UI", basePt * 0.9, XFontStyle.Regular);
             double pad = 7 * spec.CertScale, innerPad = 10 * spec.CertScale;
 

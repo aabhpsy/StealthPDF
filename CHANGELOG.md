@@ -8,6 +8,26 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this
 
 ## [Unreleased]
 
+### Changed
+- **PDF compression is now built into the app, in plain C#.** The bundled Python + PyMuPDF helper (about 55 MB, AGPL) is gone. The new engine works out each image's real on-page resolution, including images inside form XObjects, downsamples only images above the target DPI, re-encodes them as JPEG, and never swaps in a larger stream. Text, vector graphics and page rotation are left exactly as they were, and if the rewritten file would not be smaller the original is kept. Handles JPEG and Flate images (with PNG predictors) in grey, RGB, ICC, calibrated and indexed colour; leaves 1-bit scans, masks, JBIG2, CCITT, JPEG 2000 and CMYK alone.
+- **OCR models are much smaller.** English and Nepali now ship as the standard tessdata_fast models (5.1 MB together, down from 27.8 MB), so the EXE shrinks accordingly. High Quality mode still downloads the larger tessdata_best models on demand.
+- **Theme follows Windows by default.** A new "Match Windows" theme option tracks the Windows light or dark app setting, live. It is the default when no theme was ever picked; choosing any theme by hand keeps that choice as before.
+- **Fluent icons on Windows 11.** Every icon now comes from one place (the IconFont resource) and uses Segoe Fluent Icons where available, falling back glyph by glyph to Segoe MDL2 Assets on Windows 10.
+- **Smoother toolbar.** The hover highlight fades in and out instead of snapping, and buttons give a slight press response.
+- **Releases are built by GitHub Actions and always land as a draft.** Unsigned drafts say so in their notes, every installer and portable ZIP gets a build provenance attestation (`gh attestation verify`), and the third-party source archive for the old AGPL helper is no longer needed.
+- **Chocolatey and winget packages now install from `StealthPDF-Setup-<version>.exe`**, the asset releases actually contain, instead of a bare `StealthPDF.exe` that no release has had since the move to the installer.
+- **In-app update** downloads and silently runs the new installer (checked against the release's `SHA256SUMS.txt`) for installed copies, and opens the release page for portable copies.
+- **Website download buttons** point at the latest GitHub release instead of a manually uploaded EXE.
+
+### Added
+- **24 OCR languages in the picker**, including Hindi, Arabic, Russian, Ukrainian, Thai, Vietnamese, Japanese (horizontal and vertical), Korean and both Chinese scripts, each shown with its native name.
+- **Correct Japanese, Chinese, Korean and Devanagari text in saved PDFs.** Text boxes, stamps, watermarks, certification blocks and the OCR text layer now fall back to the Windows font for the script when the chosen font lacks the characters. A new font resolver lets PdfSharpCore use TrueType collections (Yu Gothic, Meiryo, Microsoft YaHei and others), which it previously could not, and fonts are embedded as subsets so a few CJK words add kilobytes, not megabytes. Complex-script shaping (Devanagari conjuncts, Arabic joining) is still not applied to visibly drawn text; the characters are right, so OCR text stays searchable and copyable.
+- **Support the project**: README section, website button and an About-dialog link. The link is a placeholder (`REPLACE_DONATE_URL` on the site, `ProjectLinks.Donate` in the app, hidden while empty) until a real donation page is set.
+- Tests for the compression engine and the font fallback.
+
+### Removed
+- `PdfHelper/` (Python, PyMuPDF, MuPDF) and its fetch script, build steps, installer entries, SBOM entries and notices.
+
 ### Fixed
 - **`release.ps1` could not run at all**: it still pointed at `KillerPDF.csproj` and `KillerPDF.exe`, neither of which exists after the rename, and it rewrote `BuildInfo.cs` with `namespace KillerPDF` — which would have broken the build it had just started. It also signed with `/d "KillerPDF"` and the retired `killerpdf.net` URL, and wrote `KillerPDF.exe` into `SHA256SUMS.txt`.
 - **`SHA256SUMS.txt` had no separator before the source-zip hash**: the name column was padded to 24 characters and `StealthPDF-2.0.0-src.zip` is itself exactly 24, so the hash ran straight into the filename. All three rows now pad to a fixed column and always emit a space.

@@ -26,7 +26,8 @@ jobs:
         run: |
           $releaseTag = if ("${{ github.event_name }}" -eq "workflow_dispatch") { "${{ github.event.inputs.tag }}" } else { "${{ github.event.release.tag_name }}" }
           $version = $releaseTag.TrimStart('v')
-          $url = "https://github.com/aabhpsy/StealthPDF/releases/download/$releaseTag/StealthPDF.exe"
+          # The per-user Inno Setup installer that release.yml attaches to every release.
+          $url = "https://github.com/aabhpsy/StealthPDF/releases/download/$releaseTag/StealthPDF-Setup-$version.exe"
           komac update aabhpsy.StealthPDF --version $version --urls $url --submit
         env:
           GITHUB_TOKEN: ${{ secrets.WINGET_TOKEN }}

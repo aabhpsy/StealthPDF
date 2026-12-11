@@ -22,12 +22,16 @@
     </PackageReference>
     <PackageReference Include="PdfPig" Version="0.1.14" />
     <PackageReference Include="System.Text.Json" Version="8.0.5" />
+    <PackageReference Include="PDFsharp" Version="6.2.4" />
+    <PackageReference Include="PdfSharpCore" Version="1.3.67" />
   </ItemGroup>
 
   <ItemGroup>
     <Compile Include="..\Models\EditingTypes.cs" Link="Models\EditingTypes.cs" />
     <Compile Include="..\Services\SignatureStore.cs" Link="Services\SignatureStore.cs" />
     <Compile Include="..\Services\SearchService.cs" Link="Services\SearchService.cs" />
+    <Compile Include="..\Services\Compression\*.cs" Link="Services\Compression\%(Filename)%(Extension)" />
+    <Compile Include="..\Services\Fonts\*.cs" Link="Services\Fonts\%(Filename)%(Extension)" />
   </ItemGroup>
 
 </Project>
