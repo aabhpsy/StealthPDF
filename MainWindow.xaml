@@ -1155,6 +1155,7 @@
                             <MenuItem Header="{DynamicResource Str_Menu_Tools_Ocr}" Click="Ocr_Click"/>
                             <MenuItem Header="{DynamicResource Str_Menu_Tools_OcrOptions}" Click="OcrMenu_Click"/>
                             <MenuItem Header="{DynamicResource Str_Menu_Tools_Compress}" Click="Compress_Click"/>
+                            <MenuItem Header="{DynamicResource Str_Menu_Tools_Unlock}" Click="RemovePassword_Click"/>
                             <MenuItem Header="{DynamicResource Str_Menu_Tools_Scan}" Click="Scan_Click"/>
                             <Separator/>
                             <MenuItem Header="{DynamicResource Str_Menu_Tools_Merge}" Click="Merge_Click"/>
