@@ -90,24 +90,6 @@
     <Copy SourceFiles="@(_HelperFiles)" DestinationFolder="$(_Dest)" SkipUnchangedFiles="true" />
   </Target>
 
-  <!-- Deploy the bundled PyMuPDF compression helper (portable Python + PyMuPDF + script) into the
-       app output under PdfHelper\. The bundle lives in the repo under PdfHelper\bundle\ and is NOT
-       in source control (it's ~55 MB of binaries) — see PdfHelper\fetch-pdfhelper.ps1 to acquire it.
-       At runtime PdfCompressHelper launches PdfHelper\python\python.exe compress_pdf.py from here. -->
-  <Target Name="CopyPdfHelperOutput" AfterTargets="Build"
-          Condition="Exists('$(MSBuildThisFileDirectory)PdfHelper\bundle')">
-    <ItemGroup>
-      <_PdfHelperFiles Include="$(MSBuildThisFileDirectory)PdfHelper\bundle\**\*.*" />
-    </ItemGroup>
-    <Copy SourceFiles="@(_PdfHelperFiles)"
-          DestinationFolder="$(TargetDir)PdfHelper\%(RecursiveDir)"
-          SkipUnchangedFiles="true" />
-    <!-- The compress script lives one level up from the bundle (it's small source, tracked in git). -->
-    <Copy SourceFiles="$(MSBuildThisFileDirectory)PdfHelper\compress_pdf.py"
-          DestinationFolder="$(TargetDir)PdfHelper" SkipUnchangedFiles="true" />
-  </Target>
-
-
   <ItemGroup>
     <Reference Include="Microsoft.CSharp" />
     <Reference Include="System.Printing" />
@@ -125,12 +107,6 @@
     <None Remove="TwainHelper\**" />
     <EmbeddedResource Remove="TwainHelper\**" />
     <Page Remove="TwainHelper\**" />
-    <!-- The PyMuPDF compression helper is a bundled portable Python runtime, not C# source.
-         Keep the SDK globs away from its .py / test files. -->
-    <Compile Remove="PdfHelper\**" />
-    <None Remove="PdfHelper\**" />
-    <EmbeddedResource Remove="PdfHelper\**" />
-    <Page Remove="PdfHelper\**" />
   </ItemGroup>
 
   <!-- /brand holds heavy source art only (stored locally, see .gitignore). Keep it out of the SDK default
@@ -148,22 +124,15 @@
     <EmbeddedResource Include="Resources\pdf-file.ico" />
   </ItemGroup>
 
-  <!-- The publish output is what actually ships, but the two copy targets above land in $(TargetDir)
-       (bin\Release\net48\), not $(PublishDir) (bin\Release\net48\publish\). So every published build
-       shipped without TwainHelper\ and PdfHelper\, and since ScannerService and PdfCompressHelper both
-       resolve from AppContext.BaseDirectory, TWAIN scanning and PDF compression were dead in every
-       released copy. Mirror both folders into the publish output so the shipped tree is complete. -->
+  <!-- The publish output is what actually ships, but the TWAIN copy target above lands in $(TargetDir)
+       (bin\Release\net48\), not $(PublishDir) (bin\Release\net48\publish\). ScannerService resolves the
+       helper from AppContext.BaseDirectory, so mirror the folder into the publish output too. -->
   <Target Name="CopyHelpersToPublish" AfterTargets="Publish">
     <ItemGroup>
       <_PublishTwainHelper Include="$(TargetDir)TwainHelper\**\*.*" Exclude="$(TargetDir)TwainHelper\**\*.pdb" />
-      <_PublishPdfHelper Include="$(TargetDir)PdfHelper\**\*.*" />
     </ItemGroup>
     <Copy SourceFiles="@(_PublishTwainHelper)"
           DestinationFolder="$(PublishDir)TwainHelper\%(RecursiveDir)" SkipUnchangedFiles="true" />
-    <Copy SourceFiles="@(_PublishPdfHelper)"
-          DestinationFolder="$(PublishDir)PdfHelper\%(RecursiveDir)" SkipUnchangedFiles="true" />
-    <Warning Condition="!Exists('$(TargetDir)PdfHelper')"
-             Text="PdfHelper bundle missing - the published build will have no PDF compression. Run PdfHelper\fetch-pdfhelper.ps1." />
   </Target>
 
   <!-- OCR: embed only the native Tesseract libs (x64) so the app still ships as a single exe. Language data
@@ -180,9 +149,11 @@
     </EmbeddedResource>
   </ItemGroup>
 
-  <!-- OCR bundled language data: English (eng) and Nepali (nep), both High Quality (tessdata_best).
-       These self-extract to the tessdata folder on first OCR (OcrNativeBootstrap.EnsureLanguageData),
-       so OCR works fully offline for English + Nepali with no download. Other languages still
+  <!-- OCR bundled language data: English (eng, 4.1 MB) and Nepali (nep, 1.0 MB), both the standard
+       tessdata_fast models (Apache-2.0). They used to be tessdata_best (27.8 MB together); the fast
+       models are smaller, faster integer networks (slightly less accurate) and keep the EXE small. They self-extract to
+       the tessdata folder on first OCR (OcrNativeBootstrap.EnsureLanguageData), so OCR works fully
+       offline for English + Nepali with no download. Other languages, and the high quality models,
        download on demand. The LogicalName prefix MUST match TessDataPrefix in OcrNativeBootstrap.cs. -->
   <ItemGroup>
     <EmbeddedResource Include="Resources\eng.traineddata">

@@ -2543,8 +2543,12 @@ namespace StealthPDF
                             if (ta.Italic) xstyle |= XFontStyle.Italic;
                             if (ta.Strike) xstyle |= XFontStyle.Strikeout;
                             if (ta.Underline) xstyle |= XFontStyle.Underline;
+                            // If the chosen font lacks some characters (Japanese, Chinese, Korean, Devanagari),
+                            // write with the Windows font for that script instead of empty boxes.
+                            string taFamily = StealthPDF.Services.Fonts.TextFontFallback.ForText(
+                                string.IsNullOrEmpty(ta.FontName) ? "Segoe UI" : ta.FontName, ta.Content);
                             XFont font;
-                            try { font = new XFont(string.IsNullOrEmpty(ta.FontName) ? "Segoe UI" : ta.FontName, ta.FontSize * sy, xstyle); }
+                            try { font = new XFont(taFamily, ta.FontSize * sy, xstyle); }
                             catch { font = new XFont("Segoe UI", ta.FontSize * sy, xstyle); }
                             var taColor = ta.GetColor();
                             var taBrush = new XSolidBrush(XColor.FromArgb(taColor.A, taColor.R, taColor.G, taColor.B));

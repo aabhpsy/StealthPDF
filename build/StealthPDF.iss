@@ -59,6 +59,10 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 [Tasks]
 Name: "desktopicon"; Description: "Create a &desktop shortcut"; GroupDescription: "Shortcuts:"; Flags: unchecked
 
+[InstallDelete]
+; Versions before 2.0 shipped a ~55 MB Python helper for compression; remove it on upgrade.
+Type: filesandordirs; Name: "{app}\PdfHelper"
+
 [Files]
 Source: "{#SourceDir}\{#AppExe}";        DestDir: "{app}"; Flags: ignoreversion
 Source: "{#SourceDir}\*.config";         DestDir: "{app}"; Flags: ignoreversion skipifsourcedoesntexist
@@ -66,10 +70,9 @@ Source: "{#SourceDir}\LICENSE";          DestDir: "{app}"; Flags: ignoreversion 
 ; The .pdf document icon. The app only extracts this during its own self-install, which does not
 ; run under this installer, so ship it directly or DefaultIcon below points at a missing file.
 Source: "..\Resources\pdf-file.ico";     DestDir: "{app}"; Flags: ignoreversion
-; The two helper folders. Without these, TWAIN scanning and PDF compression silently do nothing:
-; both are resolved at runtime relative to the EXE.
+; The TWAIN helper folder. Without it, TWAIN scanning silently does nothing: it is resolved at
+; runtime relative to the EXE.
 Source: "{#SourceDir}\TwainHelper\*";    DestDir: "{app}\TwainHelper"; Flags: ignoreversion recursesubdirs createallsubdirs
-Source: "{#SourceDir}\PdfHelper\*";      DestDir: "{app}\PdfHelper";   Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
 Name: "{group}\{#AppName}";        Filename: "{app}\{#AppExe}"

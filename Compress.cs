@@ -11,14 +11,12 @@ using Microsoft.Win32;
 namespace StealthPDF
 {
     // Compress PDF: shrinks the file by replacing embedded raster images with downsampled JPEGs
-    // via an out-of-process PyMuPDF helper. This is IMAGE-LEVEL compression (not page-rasterize):
+    // (Services/Compression/PdfImageCompressor). This is IMAGE-LEVEL compression, not page-rasterize:
     //   * rotation, page size, text and vector art are never touched -> orientation & selectable
     //     text are preserved exactly,
     //   * each image is judged at its REAL on-page DPI (from its painted transform) and only
-    //     downsampled if above target (never upsamples, never grows an image's stream),
-    //   * dedup + garbage-collect + deflate for the smallest valid file (linearized when small).
-    // The helper is a bundled portable Python + PyMuPDF, self-extracted on first use (see
-    // PdfCompressHelper). It runs hidden; the UI shows a cancellable busy overlay.
+    //     downsampled if above target (never upsamples, never grows an image's stream).
+    // It runs in-process on a worker thread; the UI shows a cancellable busy overlay.
     public partial class MainWindow
     {
         private void Compress_Click(object sender, RoutedEventArgs e) => OpenCompressDialog();
@@ -106,7 +104,7 @@ namespace StealthPDF
         //     first freeze on large files). Dirty / annotated / temp-backed documents still snapshot,
         //     but the busy overlay is already on screen (with a render yield) so the window never
         //     looks dead.
-        //   * The helper streams per-page progress, pumped into the overlay here.
+        //   * The compressor reports per-page progress, pumped into the overlay here.
         private async void CompressAndSave(int quality, int targetDpi, bool grayscale)
         {
             if (_doc is null) return;
@@ -118,7 +116,7 @@ namespace StealthPDF
             string outputPath = dlg.FileName;
 
             // Writing over the open document's own backing file can't work (PdfSharp holds it open,
-            // and in the fast path the helper would be reading and writing the same path). Say so
+            // and in the fast path the compressor would be reading and writing the same path). Say so
             // up front instead of failing with a helper error later.
             if (!string.IsNullOrEmpty(_currentFile) &&
                 string.Equals(Path.GetFullPath(outputPath), Path.GetFullPath(_currentFile),
@@ -166,15 +164,19 @@ namespace StealthPDF
                 long afterBytes = 0;
                 await Task.Run(() =>
                 {
-                    PdfCompressHelper.RunCompress(compressSrc, outputPath, targetDpi, quality, grayscale, ct,
+                    var result = PdfCompressHelper.RunCompress(compressSrc, outputPath, targetDpi, quality, grayscale, ct,
                         (cur, tot) => Dispatcher.BeginInvoke(new Action(() => UpdateFlattenProgress(overlay, cur, tot))));
-                    afterBytes = new FileInfo(outputPath).Length;
+                    afterBytes = result.BytesAfter;
                 });
 
                 if (ct.IsCancellationRequested) { SetStatus(Loc("Str_Compress_Cancelled")); return; }
                 SetStatus(string.Format(Loc("Str_Compress_Done"),
                     FormatSize(beforeBytes), FormatSize(afterBytes),
                     (100.0 * (beforeBytes - afterBytes) / Math.Max(1, beforeBytes)).ToString("0.#")));
+            }
+            catch (OperationCanceledException)
+            {
+                SetStatus(Loc("Str_Compress_Cancelled"));
             }
             catch (Exception ex)
             {
@@ -189,7 +191,7 @@ namespace StealthPDF
             }
         }
 
-        // The helper runs in its own process: verify PdfSharp's hold on the file still lets
+        // The compressor opens the file itself: verify PdfSharp's hold on the file still lets
         // another reader in before handing the path over (falls back to a snapshot if not).
         private static bool CanOpenSharedRead(string path)
         {

@@ -12,8 +12,13 @@ on:
 jobs:
   submit:
     runs-on: windows-latest
+    timeout-minutes: 15
+    env:
+      # Skips the work when the secret has not been added yet, instead of failing on every release.
+      HAS_WINGET_TOKEN: ${{ secrets.WINGET_TOKEN != '' }}
     steps:
       - name: Install Komac
+        if: env.HAS_WINGET_TOKEN == 'true'
         run: |
           $tag = (Invoke-RestMethod "https://api.github.com/repos/russellbanks/Komac/releases/latest").tag_name
           $ver = $tag.TrimStart('v')
@@ -23,11 +28,18 @@ jobs:
         shell: pwsh
 
       - name: Submit to WinGet
+        if: env.HAS_WINGET_TOKEN == 'true'
         run: |
-          $releaseTag = if ("${{ github.event_name }}" -eq "workflow_dispatch") { "${{ github.event.inputs.tag }}" } else { "${{ github.event.release.tag_name }}" }
+          # Inputs come in through env, not pasted into the script, so a crafted tag can't run code.
+          $releaseTag = if ($env:EVENT_NAME -eq "workflow_dispatch") { $env:INPUT_TAG } else { $env:RELEASE_TAG }
+          if ($releaseTag -notmatch '^v?\d+\.\d+\.\d+$') { throw "Tag '$releaseTag' is not vX.Y.Z" }
           $version = $releaseTag.TrimStart('v')
-          $url = "https://github.com/aabhpsy/StealthPDF/releases/download/$releaseTag/StealthPDF.exe"
+          # The per-user Inno Setup installer that release.yml attaches to every release.
+          $url = "https://github.com/aabhpsy/StealthPDF/releases/download/$releaseTag/StealthPDF-Setup-$version.exe"
           komac update aabhpsy.StealthPDF --version $version --urls $url --submit
         env:
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_TAG: ${{ github.event.inputs.tag }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
           GITHUB_TOKEN: ${{ secrets.WINGET_TOKEN }}
         shell: pwsh

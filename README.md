@@ -6,6 +6,8 @@ StealthPDF is a free and open-source PDF editor for Windows. It can view, annota
 
 > **StealthPDF** is a community fork and rebrand of the original **KillerPDF** project by **Steve the Killer**, released under GPLv3. This fork is maintained by **[@aabhpsy](https://github.com/aabhpsy)**.
 
+![StealthPDF in the light theme](pdf-landing/screenshots/main-light.webp)
+
 ## Features
 
 ### Viewing & navigation
@@ -45,7 +47,8 @@ StealthPDF is a free and open-source PDF editor for Windows. It can view, annota
 - OCR a whole page or a dragged region straight to the clipboard.
 - Make Searchable PDF by adding an invisible text layer over scanned pages.
 - Extract all recognized text to `.txt` or `.md`.
-- English and Nepali OCR models are bundled for fully offline use; other supported languages can be downloaded on demand and cached.
+- English and Nepali OCR work offline out of the box (about 5 MB of models inside the app).
+- 24 OCR languages in the picker, including Spanish, Hindi, Arabic, Russian, Japanese (horizontal and vertical), Korean and Chinese. Each downloads once on first use (typically 1 to 4 MB) and is cached; an optional High Quality mode fetches the larger, more accurate models.
 
 ### Scan and import
 - Scan pages from WIA or TWAIN scanners into a new PDF.
@@ -54,7 +57,7 @@ StealthPDF is a free and open-source PDF editor for Windows. It can view, annota
 
 ### Organize and convert
 - Merge PDFs, split/extract pages, rotate pages, crop pages, and reorder pages.
-- Compress PDFs using the bundled compression helper.
+- Compress PDFs in the app itself: oversized images are downsampled to a target DPI and re-encoded, while text, vectors and page rotation are left untouched.
 - Repair damaged PDFs where possible.
 - Open password-protected PDFs and save an unlocked/unencrypted copy when permitted.
 - Print with preview and save flattened output.
@@ -67,9 +70,9 @@ StealthPDF is a free and open-source PDF editor for Windows. It can view, annota
 
 ## Portable or installed?
 
-Both ship the same tree. TWAIN scanning and PDF compression live in
-`TwainHelper\` and `PdfHelper\` beside the executable and are loaded from there,
-so keep the folder together - a lone `StealthPDF.exe` runs, but loses both.
+Both ship the same tree. PDF compression is built into the app. TWAIN scanning
+runs in a small 32-bit helper in `TwainHelper\` beside the executable, so keep the
+folder together - a lone `StealthPDF.exe` runs, but cannot talk to TWAIN scanners.
 
 | | Portable | Installed |
 |---|---|---|
@@ -90,8 +93,8 @@ regularly, the installer adds shortcuts, file association and clean uninstall su
 
 ## Download
 
-- **Get the app from the website: [stealthpdf.com](https://stealthpdf.com)** — the downloadable build (portable EXE / per-user installer) is hosted there.
-- GitHub hosts the **source code** (and release archives for packagers): <https://github.com/aabhpsy/StealthPDF>
+- **Latest release: [github.com/aabhpsy/StealthPDF/releases/latest](https://github.com/aabhpsy/StealthPDF/releases/latest)**. Each release has `StealthPDF-Setup-<version>.exe` (per-user installer, no admin rights) and `StealthPDF-Portable-<version>.zip`, plus `SHA256SUMS.txt`.
+- Website: [stealthpdf.com](https://stealthpdf.com).
 - Also on package managers: `choco install stealthpdf` · `winget install aabhpsy.StealthPDF`
 
 ## Build from source
@@ -118,13 +121,16 @@ dotnet test StealthPDF.Tests/StealthPDF.Tests.csproj -c Release
 
 ## Releasing
 
-`release.ps1` builds, signs, hashes, writes `SHA256SUMS.txt`, and stamps the
-version, date, EXE size and SHA256 into the landing site. See
-[pdf-landing/DEPLOY.md](pdf-landing/DEPLOY.md) for the full release-to-deploy run.
+Push a tag such as `v1.2.0`. The [Release workflow](.github/workflows/release.yml)
+builds the installer and the portable ZIP on GitHub's Windows runners, writes
+`SHA256SUMS.txt`, records build attestations, signs through SignPath when it is
+configured, and opens a **draft** release for review. Nothing is public until the
+draft is published. The Chocolatey and winget workflows then pick up the installer
+from the published release.
 
 ## Project naming note
 
-The rename from KillerPDF is complete in code — namespaces, the assembly, the
+The rename from KillerPDF is complete in code: namespaces, the assembly, the
 executable, registry entries, file associations, and all user-facing branding are
 **StealthPDF**. The only remnant is the `kp-` prefix on the icon files
 (`Resources/kp-icon.ico`, `kp-icon.png`) and the site's `kp.css` / `kp.js`, kept
@@ -134,7 +140,17 @@ so existing links and git history stay intact.
 
 - Original project: **KillerPDF** by [Steve the Killer](https://thekiller.net).
 - Fork/rebrand maintainer: [@aabhpsy](https://github.com/aabhpsy).
-- Engines and libraries include PDFium, Tesseract OCR, PdfSharpCore, PdfPig, Docnet.Core, NTwain, and PyMuPDF.
+- Engines and libraries include PDFium, Tesseract OCR, PDFsharp, PdfSharpCore, PdfPig, Docnet.Core, and NTwain.
+
+## Support StealthPDF
+
+StealthPDF is free, with no ads, no account and no uploads, and it will stay that way.
+If it saves you time, you can help keep it going:
+
+- **Donate:** REPLACE_DONATE_URL (add your Ko-fi, GitHub Sponsors or similar link here)
+- Star the repository, report bugs, or translate the interface.
+
+Donations are optional and never unlock features.
 
 ## Changelog
 

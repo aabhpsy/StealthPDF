@@ -39,7 +39,9 @@ namespace StealthPDF
         public static FontFamily WordmarkFontPdf => Res("WordmarkFontPdf", _wordmarkPdfFallback);
         private static readonly FontFamily _uiFallback   = new("Segoe UI Variable Text, Segoe UI, Microsoft JhengHei UI, Nirmala UI");
         private static readonly FontFamily _monoFallback = new("Cascadia Mono, Consolas");
-        private static readonly FontFamily _iconFallback = new("Segoe MDL2 Assets");
+        // Windows 11 draws the Fluent icon set; Windows 10, which lacks it, falls back glyph by glyph
+        // to MDL2, which uses the same code points.
+        private static readonly FontFamily _iconFallback = new("Segoe Fluent Icons, Segoe MDL2 Assets");
         private static readonly FontFamily _wordmarkFallback = new("Segoe UI Variable Display, Segoe UI Semibold, Segoe UI");
         private static readonly FontFamily _wordmarkPdfFallback = new("Segoe UI Variable Display, Segoe UI Semibold, Segoe UI");
 

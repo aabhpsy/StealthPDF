@@ -1,0 +1,154 @@
+# Builds the app on a Windows runner, opens a sample PDF in each theme and saves
+# screenshots as a downloadable artifact. Run it by hand from the Actions tab
+# (or `gh workflow run screenshots.yml`). It is a smoke test too: if the app
+# fails to start or crashes on open, the job fails and the crash log is uploaded.
+name: Screenshots
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: screenshots-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  screenshots:
+    name: App screenshots (Windows)
+    runs-on: windows-latest
+    timeout-minutes: 25
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up .NET SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Cache NuGet packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj') }}
+          restore-keys: |
+            nuget-${{ runner.os }}-
+
+      - name: Build app (Release)
+        run: |
+          dotnet restore StealthPDF.csproj
+          dotnet build StealthPDF.csproj -c Release --no-restore
+
+      - name: Prepare the sample PDF and screen
+        shell: pwsh
+        run: |
+          # build/screenshot-sample.pdf is a three-page sample with a table and English, Nepali,
+          # Japanese and Spanish text (made by build/make-screenshot-sample.py).
+          New-Item -ItemType Directory -Force -Path shots | Out-Null
+          Copy-Item build\screenshot-sample.pdf shots\sample.pdf
+          # Runners start at 1024x768; ask for a larger desktop so the window fits.
+          try { Set-DisplayResolution -Width 1920 -Height 1080 -Force -ErrorAction Stop } catch { Write-Host "Could not change the resolution: $_" }
+
+      - name: Launch the app and capture each theme
+        shell: pwsh
+        run: |
+          Add-Type -AssemblyName System.Drawing
+          Add-Type -AssemblyName System.Windows.Forms
+          Add-Type @'
+          using System;
+          using System.Collections.Generic;
+          using System.Runtime.InteropServices;
+          using System.Text;
+          public static class Win {
+            [StructLayout(LayoutKind.Sequential)] public struct RECT { public int Left, Top, Right, Bottom; }
+            public delegate bool EnumProc(IntPtr h, IntPtr p);
+            [DllImport("user32.dll")] public static extern bool EnumWindows(EnumProc cb, IntPtr p);
+            [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+            [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
+            [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetWindowText(IntPtr h, StringBuilder s, int n);
+            [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
+            [DllImport("user32.dll")] public static extern bool MoveWindow(IntPtr h, int x, int y, int w, int ht, bool repaint);
+            [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
+            [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
+            public static List<string> Describe(uint pid, out IntPtr best) {
+              var list = new List<string>(); IntPtr found = IntPtr.Zero; int bestArea = 0;
+              EnumWindows((h, p) => {
+                uint wp; GetWindowThreadProcessId(h, out wp);
+                if (wp != pid) return true;
+                var sb = new StringBuilder(256); GetWindowText(h, sb, 256);
+                RECT r; GetWindowRect(h, out r); int area = (r.Right - r.Left) * (r.Bottom - r.Top);
+                bool vis = IsWindowVisible(h);
+                list.Add(string.Format("{0} visible={1} '{2}' {3}x{4}", h, vis, sb, r.Right - r.Left, r.Bottom - r.Top));
+                if (vis && area > bestArea) { bestArea = area; found = h; }
+                return true; }, IntPtr.Zero);
+              best = found; return list; }
+          }
+          '@
+          [void][Win]::SetProcessDPIAware()
+          Write-Host "Interactive: $([Environment]::UserInteractive)  Session: $((Get-Process -Id $PID).SessionId)  Screen: $([System.Windows.Forms.Screen]::PrimaryScreen.Bounds)"
+          $exe = Resolve-Path 'bin\Release\net48\StealthPDF.exe'
+          $pdf = Resolve-Path 'shots\sample.pdf'
+          $key = 'HKCU:\Software\StealthPDF\Settings'
+          New-Item -Force -Path $key | Out-Null
+          $failed = $false
+
+          function Save-Shot([int]$x, [int]$y, [int]$w, [int]$h, [string]$name) {
+            $bmp = New-Object System.Drawing.Bitmap $w, $h
+            $g = [System.Drawing.Graphics]::FromImage($bmp)
+            $g.CopyFromScreen($x, $y, 0, 0, $bmp.Size)
+            $bmp.Save("$PWD\shots\$name.png", [System.Drawing.Imaging.ImageFormat]::Png)
+            $g.Dispose(); $bmp.Dispose()
+          }
+
+          foreach ($theme in 'Light', 'Dark') {
+            Get-Process StealthPDF -ErrorAction SilentlyContinue | Stop-Process -Force
+            Start-Sleep -Seconds 1
+            Set-ItemProperty -Path $key -Name Theme -Value $theme
+            $proc = Start-Process -FilePath $exe -ArgumentList "`"$pdf`"" -PassThru
+            $h = [IntPtr]::Zero
+            for ($i = 0; $i -lt 90 -and $h -eq [IntPtr]::Zero; $i++) {
+              Start-Sleep -Seconds 1
+              if ($proc.HasExited) { break }
+              $wins = [Win]::Describe([uint32]$proc.Id, [ref]$h)
+              if ($h -ne [IntPtr]::Zero -and $i -lt 3) { $h = [IntPtr]::Zero }   # give it a moment to finish laying out
+            }
+            Write-Host "--- $theme theme, after $i s, exited=$($proc.HasExited)"
+            if (-not $proc.HasExited) { [Win]::Describe([uint32]$proc.Id, [ref]$h) | ForEach-Object { Write-Host "  window $_" } }
+            if ($h -eq [IntPtr]::Zero) {
+              Write-Host "::error::StealthPDF showed no visible window in the $theme theme (exited: $($proc.HasExited), exit code: $(if ($proc.HasExited) { $proc.ExitCode }))"
+              $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+              Save-Shot $b.X $b.Y $b.Width $b.Height "desktop-$($theme.ToLower())"
+              $failed = $true; continue
+            }
+            $sw = [Math]::Min(1440, [System.Windows.Forms.Screen]::PrimaryScreen.Bounds.Width); $sh = [Math]::Min(900, [System.Windows.Forms.Screen]::PrimaryScreen.Bounds.Height - 40)
+            [void][Win]::MoveWindow($h, 0, 0, $sw, $sh, $true)
+            [void][Win]::SetForegroundWindow($h)
+            Start-Sleep -Seconds 6   # let the first page and thumbnails render
+            $r = New-Object Win+RECT
+            [void][Win]::GetWindowRect($h, [ref]$r)
+            Save-Shot $r.Left $r.Top ($r.Right - $r.Left) ($r.Bottom - $r.Top) "main-$($theme.ToLower())"
+            if ($proc.HasExited) { Write-Host "::error::StealthPDF exited while open in the $theme theme"; $failed = $true }
+          }
+          Get-Process StealthPDF -ErrorAction SilentlyContinue | Stop-Process -Force
+          if ($failed) { exit 1 }
+
+      - name: Collect crash logs
+        if: always()
+        shell: pwsh
+        run: |
+          $logs = Join-Path $env:LOCALAPPDATA 'StealthPDF\Logs'
+          if (Test-Path $logs) {
+            Copy-Item -Recurse $logs shots\logs
+            Get-ChildItem $logs -File | ForEach-Object { Write-Host "=== $($_.Name)"; Get-Content $_.FullName -TotalCount 80 }
+          }
+
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: stealthpdf-screenshots
+          path: shots/
+          if-no-files-found: warn

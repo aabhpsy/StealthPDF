@@ -46,13 +46,14 @@ recur.
    git commit -m "site: stamp <version> release facts"
    ```
 
-4. **Upload**:
-   - the contents of `pdf-landing/` to the site root, and
-   - the signed EXE to `/download/StealthPDF.exe`.
+4. **Upload** the contents of `pdf-landing/` to the site root.
 
-   The EXE is deliberately not tracked in git — the download button points at
-   `/download/StealthPDF.exe`, which is served from the host, not the repo.
-   `deploy-check.ps1` reports it as a note rather than an error for that reason.
+   Every Download button points at
+   `https://github.com/aabhpsy/StealthPDF/releases/latest`, where the Release
+   workflow publishes the installer and the portable ZIP, so there is no EXE to
+   upload to the host any more. The "Support the project" button needs your real
+   donation link in place of `REPLACE_DONATE_URL`; `deploy-check.ps1` refuses to
+   pass while that sentinel is still there.
 
 5. **Spot-check the live site**: the download panel shows the new version and
    hash, the hash matches `SHA256SUMS.txt`, and the wordmark renders in every

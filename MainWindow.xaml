@@ -108,6 +108,10 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
+                        <!-- The hover tint fades in and out (HoverFill) instead of snapping, and a press
+                             gives a slight shrink, so the toolbar feels responsive without being busy. -->
+                        <Grid x:Name="Root" RenderTransformOrigin="0.5,0.5">
+                            <Border x:Name="HoverFill" Background="{DynamicResource BgHover}" CornerRadius="5" Opacity="0"/>
                         <Border Background="{TemplateBinding Background}"
                                 BorderBrush="{TemplateBinding BorderBrush}"
                                 BorderThickness="{TemplateBinding BorderThickness}"
@@ -122,10 +126,33 @@
                                 </ContentPresenter.Effect>
                             </ContentPresenter>
                         </Border>
+                        </Grid>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter Property="Background" Value="{DynamicResource BgHover}"/>
                                 <Setter Property="BorderBrush" Value="{DynamicResource AccentBorder}"/>
+                                <Trigger.EnterActions>
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="HoverFill" Storyboard.TargetProperty="Opacity"
+                                                             To="1" Duration="0:0:0.12"/>
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </Trigger.EnterActions>
+                                <Trigger.ExitActions>
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="HoverFill" Storyboard.TargetProperty="Opacity"
+                                                             To="0" Duration="0:0:0.18"/>
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </Trigger.ExitActions>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Root" Property="RenderTransform">
+                                    <Setter.Value>
+                                        <ScaleTransform ScaleX="0.94" ScaleY="0.94"/>
+                                    </Setter.Value>
+                                </Setter>
                             </Trigger>
                             <Trigger Property="IsEnabled" Value="False">
                                 <Setter Property="Opacity" Value="0.4"/>
@@ -228,7 +255,7 @@
             <Setter Property="Width" Value="46"/>
             <Setter Property="Height" Value="36"/>
             <Setter Property="FontSize" Value="10"/>
-            <Setter Property="FontFamily" Value="Segoe MDL2 Assets"/>
+            <Setter Property="FontFamily" Value="{DynamicResource IconFont}"/>
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="Template">
                 <Setter.Value>
@@ -293,7 +320,7 @@
         <Style x:Key="DangerCloseButton" TargetType="Button">
             <Setter Property="Background" Value="Transparent"/>
             <Setter Property="Foreground" Value="{DynamicResource TextSecondary}"/>
-            <Setter Property="FontFamily" Value="Segoe MDL2 Assets"/>
+            <Setter Property="FontFamily" Value="{DynamicResource IconFont}"/>
             <Setter Property="FontSize" Value="11"/>
             <Setter Property="BorderThickness" Value="0"/>
             <Setter Property="Cursor" Value="Hand"/>
@@ -503,7 +530,7 @@
                                 </Grid.ColumnDefinitions>
                                 <!-- check glyph for checkable items (e.g. OCR language multi-select) -->
                                 <TextBlock x:Name="Check" Grid.Column="0" Text="&#xE73E;"
-                                           FontFamily="Segoe MDL2 Assets" FontSize="11"
+                                           FontFamily="{DynamicResource IconFont}" FontSize="11"
                                            Foreground="{DynamicResource Accent}"
                                            VerticalAlignment="Center" HorizontalAlignment="Left"
                                            Visibility="Collapsed"/>
@@ -513,7 +540,7 @@
                                            VerticalAlignment="Center" Margin="24,0,0,0"/>
                                 <!-- submenu arrow for items that have children -->
                                 <TextBlock x:Name="SubArrow" Grid.Column="3" Text="&#xE76C;"
-                                           FontFamily="Segoe MDL2 Assets" FontSize="8"
+                                           FontFamily="{DynamicResource IconFont}" FontSize="8"
                                            Foreground="{DynamicResource TextSecondary}"
                                            VerticalAlignment="Center" Margin="12,0,0,0"
                                            Visibility="Collapsed"/>
@@ -677,7 +704,7 @@
                                     <!-- Chevron arrow -->
                                     <TextBlock Grid.Column="1"
                                                Text="&#xE70D;"
-                                               FontFamily="Segoe MDL2 Assets"
+                                               FontFamily="{DynamicResource IconFont}"
                                                FontSize="8"
                                                Foreground="{DynamicResource TextSecondary}"
                                                VerticalAlignment="Center"
@@ -1268,49 +1295,49 @@
                             <Border CornerRadius="4" IsHitTestVisible="False" Opacity="{DynamicResource GrainOpacity}" Background="{StaticResource GrainBrushShared}"/>
                             <StackPanel x:Name="OverflowMenuPanel" ButtonBase.Click="OverflowItem_Click" MinWidth="180">
                                 <Button x:Name="MiMerge" Style="{StaticResource OverflowMenuButton}" Visibility="Collapsed" Click="Merge_Click">
-                                    <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE710;" FontFamily="Segoe MDL2 Assets" FontSize="14" Width="24" Foreground="{DynamicResource TextPrimary}"/><TextBlock Text="{DynamicResource Str_Lbl_Merge}" Foreground="{DynamicResource TextPrimary}" VerticalAlignment="Center"/></StackPanel>
+                                    <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE710;" FontFamily="{DynamicResource IconFont}" FontSize="14" Width="24" Foreground="{DynamicResource TextPrimary}"/><TextBlock Text="{DynamicResource Str_Lbl_Merge}" Foreground="{DynamicResource TextPrimary}" VerticalAlignment="Center"/></StackPanel>
                                 </Button>
                                 <Button x:Name="MiExtract" Style="{StaticResource OverflowMenuButton}" Visibility="Collapsed" Click="Split_Click">
-                                    <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8B1;" FontFamily="Segoe MDL2 Assets" FontSize="14" Width="24" Foreground="{DynamicResource TextPrimary}"/><TextBlock Text="{DynamicResource Str_Lbl_Extract}" Foreground="{DynamicResource TextPrimary}" VerticalAlignment="Center"/></StackPanel>
+                                    <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8B1;" FontFamily="{DynamicResource IconFont}" FontSize="14" Width="24" Foreground="{DynamicResource TextPrimary}"/><TextBlock Text="{DynamicResource Str_Lbl_Extract}" Foreground="{DynamicResource TextPrimary}" VerticalAlignment="Center"/></StackPanel>
                                 </Button>
                                 <Button x:Name="MiDelete" Style="{StaticResource OverflowMenuButton}" Visibility="Collapsed" Click="Delete_Click">
-                                    <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8C6;" FontFamily="Segoe MDL2 Assets" FontSize="14" Width="24" Foreground="{DynamicResource TextPrimary}"/><TextBlock Text="{DynamicResource Str_Lbl_Delete}" Foreground="{DynamicResource TextPrimary}" VerticalAlignment="Center"/></StackPanel>
+                                    <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8C6;" FontFamily="{DynamicResource IconFont}" FontSize="14" Width="24" Foreground="{DynamicResource TextPrimary}"/><TextBlock Text="{DynamicResource Str_Lbl_Delete}" Foreground="{DynamicResource TextPrimary}" VerticalAlignment="Center"/></StackPanel>
                                 </Button>
                                 <Button x:Name="MiMoveUp" Style="{StaticResource OverflowMenuButton}" Visibility="Collapsed" Click="MoveUp_Click">
-                                    <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE74A;" FontFamily="Segoe MDL2 Assets" FontSize="14" Width="24" Foreground="{DynamicResource TextPrimary}"/><TextBlock Text="{DynamicResource Str_Lbl_MoveUp}" Foreground="{DynamicResource TextPrimary}" VerticalAlignment="Center"/></StackPanel>
+                                    <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE74A;" FontFamily="{DynamicResource IconFont}" FontSize="14" Width="24" Foreground="{DynamicResource TextPrimary}"/><TextBlock Text="{DynamicResource Str_Lbl_MoveUp}" Foreground="{DynamicResource TextPrimary}" VerticalAlignment="Center"/></StackPanel>
                                 </Button>
                                 <Button x:Name="MiMoveDown" Style="{StaticResource OverflowMenuButton}" Visibility="Collapsed" Click="MoveDown_Click">
-                                    <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE74B;" FontFamily="Segoe MDL2 Assets" FontSize="14" Width="24" Foreground="{DynamicResource TextPrimary}"/><TextBlock Text="{DynamicResource Str_Lbl_MoveDown}" Foreground="{DynamicResource TextPrimary}" VerticalAlignment="Center"/></StackPanel>
+                                    <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE74B;" FontFamily="{DynamicResource IconFont}" FontSize="14" Width="24" Foreground="{DynamicResource TextPrimary}"/><TextBlock Text="{DynamicResource Str_Lbl_MoveDown}" Foreground="{DynamicResource TextPrimary}" VerticalAlignment="Center"/></StackPanel>
                                 </Button>
                                 <Button x:Name="MiText" Style="{StaticResource OverflowMenuButton}" Visibility="Collapsed" Click="ToolText_Click">
-                                    <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8D2;" FontFamily="Segoe MDL2 Assets" FontSize="14" Width="24" Foreground="{DynamicResource TextPrimary}"/><TextBlock Text="{DynamicResource Str_Lbl_Text}" Foreground="{DynamicResource TextPrimary}" VerticalAlignment="Center"/></StackPanel>
+                                    <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8D2;" FontFamily="{DynamicResource IconFont}" FontSize="14" Width="24" Foreground="{DynamicResource TextPrimary}"/><TextBlock Text="{DynamicResource Str_Lbl_Text}" Foreground="{DynamicResource TextPrimary}" VerticalAlignment="Center"/></StackPanel>
                                 </Button>
                                 <Button x:Name="MiEdit" Style="{StaticResource OverflowMenuButton}" Visibility="Collapsed" Click="ToolEdit_Click">
-                                    <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE70F;" FontFamily="Segoe MDL2 Assets" FontSize="14" Width="24" Foreground="{DynamicResource TextPrimary}"/><TextBlock Text="{DynamicResource Str_Lbl_Edit}" Foreground="{DynamicResource TextPrimary}" VerticalAlignment="Center"/></StackPanel>
+                                    <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE70F;" FontFamily="{DynamicResource IconFont}" FontSize="14" Width="24" Foreground="{DynamicResource TextPrimary}"/><TextBlock Text="{DynamicResource Str_Lbl_Edit}" Foreground="{DynamicResource TextPrimary}" VerticalAlignment="Center"/></StackPanel>
                                 </Button>
                                 <Button x:Name="MiUnderline" Style="{StaticResource OverflowMenuButton}" Visibility="Collapsed" Click="ToolLine_Click">
-                                    <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE738;" FontFamily="Segoe MDL2 Assets" FontSize="14" Width="24" Foreground="{DynamicResource TextPrimary}"/><TextBlock Text="{DynamicResource Str_Lbl_Line}" Foreground="{DynamicResource TextPrimary}" VerticalAlignment="Center"/></StackPanel>
+                                    <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE738;" FontFamily="{DynamicResource IconFont}" FontSize="14" Width="24" Foreground="{DynamicResource TextPrimary}"/><TextBlock Text="{DynamicResource Str_Lbl_Line}" Foreground="{DynamicResource TextPrimary}" VerticalAlignment="Center"/></StackPanel>
                                 </Button>
                                 <Button x:Name="MiHighlight" Style="{StaticResource OverflowMenuButton}" Visibility="Collapsed" Click="ToolHighlight_Click">
-                                    <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE7E6;" FontFamily="Segoe MDL2 Assets" FontSize="14" Width="24" Foreground="{DynamicResource TextPrimary}"/><TextBlock Text="{DynamicResource Str_Lbl_Highlight}" Foreground="{DynamicResource TextPrimary}" VerticalAlignment="Center"/></StackPanel>
+                                    <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE7E6;" FontFamily="{DynamicResource IconFont}" FontSize="14" Width="24" Foreground="{DynamicResource TextPrimary}"/><TextBlock Text="{DynamicResource Str_Lbl_Highlight}" Foreground="{DynamicResource TextPrimary}" VerticalAlignment="Center"/></StackPanel>
                                 </Button>
                                 <Button x:Name="MiDraw" Style="{StaticResource OverflowMenuButton}" Visibility="Collapsed" Click="ToolDraw_Click">
-                                    <StackPanel Orientation="Horizontal"><TextBlock Text="&#xED63;" FontFamily="Segoe MDL2 Assets" FontSize="14" Width="24" Foreground="{DynamicResource TextPrimary}"/><TextBlock Text="{DynamicResource Str_Lbl_Draw}" Foreground="{DynamicResource TextPrimary}" VerticalAlignment="Center"/></StackPanel>
+                                    <StackPanel Orientation="Horizontal"><TextBlock Text="&#xED63;" FontFamily="{DynamicResource IconFont}" FontSize="14" Width="24" Foreground="{DynamicResource TextPrimary}"/><TextBlock Text="{DynamicResource Str_Lbl_Draw}" Foreground="{DynamicResource TextPrimary}" VerticalAlignment="Center"/></StackPanel>
                                 </Button>
                                 <Button x:Name="MiImage" Style="{StaticResource OverflowMenuButton}" Visibility="Collapsed" Click="ToolImage_Click">
-                                    <StackPanel Orientation="Horizontal"><TextBlock Text="&#xEB9F;" FontFamily="Segoe MDL2 Assets" FontSize="14" Width="24" Foreground="{DynamicResource TextPrimary}"/><TextBlock Text="{DynamicResource Str_Lbl_Image}" Foreground="{DynamicResource TextPrimary}" VerticalAlignment="Center"/></StackPanel>
+                                    <StackPanel Orientation="Horizontal"><TextBlock Text="&#xEB9F;" FontFamily="{DynamicResource IconFont}" FontSize="14" Width="24" Foreground="{DynamicResource TextPrimary}"/><TextBlock Text="{DynamicResource Str_Lbl_Image}" Foreground="{DynamicResource TextPrimary}" VerticalAlignment="Center"/></StackPanel>
                                 </Button>
                                 <Button x:Name="MiSignature" Style="{StaticResource OverflowMenuButton}" Visibility="Collapsed" Click="ToolSignature_Click">
-                                    <StackPanel Orientation="Horizontal"><TextBlock Text="&#xEE56;" FontFamily="Segoe MDL2 Assets" FontSize="14" Width="24" Foreground="{DynamicResource TextPrimary}"/><TextBlock Text="{DynamicResource Str_Lbl_Signature}" Foreground="{DynamicResource TextPrimary}" VerticalAlignment="Center"/></StackPanel>
+                                    <StackPanel Orientation="Horizontal"><TextBlock Text="&#xEE56;" FontFamily="{DynamicResource IconFont}" FontSize="14" Width="24" Foreground="{DynamicResource TextPrimary}"/><TextBlock Text="{DynamicResource Str_Lbl_Signature}" Foreground="{DynamicResource TextPrimary}" VerticalAlignment="Center"/></StackPanel>
                                 </Button>
                                 <Button x:Name="MiCrop" Style="{StaticResource OverflowMenuButton}" Visibility="Collapsed" Click="ToolCrop_Click">
-                                    <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE7A8;" FontFamily="Segoe MDL2 Assets" FontSize="14" Width="24" Foreground="{DynamicResource TextPrimary}"/><TextBlock Text="{DynamicResource Str_Lbl_Crop}" Foreground="{DynamicResource TextPrimary}" VerticalAlignment="Center"/></StackPanel>
+                                    <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE7A8;" FontFamily="{DynamicResource IconFont}" FontSize="14" Width="24" Foreground="{DynamicResource TextPrimary}"/><TextBlock Text="{DynamicResource Str_Lbl_Crop}" Foreground="{DynamicResource TextPrimary}" VerticalAlignment="Center"/></StackPanel>
                                 </Button>
                                 <Button x:Name="MiUndo" Style="{StaticResource OverflowMenuButton}" Visibility="Collapsed" Click="Undo_Click">
-                                    <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE7A7;" FontFamily="Segoe MDL2 Assets" FontSize="14" Width="24" Foreground="{DynamicResource TextPrimary}"/><TextBlock Text="{DynamicResource Str_Lbl_Undo}" Foreground="{DynamicResource TextPrimary}" VerticalAlignment="Center"/></StackPanel>
+                                    <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE7A7;" FontFamily="{DynamicResource IconFont}" FontSize="14" Width="24" Foreground="{DynamicResource TextPrimary}"/><TextBlock Text="{DynamicResource Str_Lbl_Undo}" Foreground="{DynamicResource TextPrimary}" VerticalAlignment="Center"/></StackPanel>
                                 </Button>
                                 <Button x:Name="MiClear" Style="{StaticResource OverflowMenuButton}" Visibility="Collapsed" Click="ClearAllAnnotations_Click">
-                                    <StackPanel Orientation="Horizontal"><TextBlock Text="&#xED62;" FontFamily="Segoe MDL2 Assets" FontSize="14" Width="24" Foreground="{DynamicResource TextPrimary}"/><TextBlock Text="{DynamicResource Str_Lbl_Clear}" Foreground="{DynamicResource TextPrimary}" VerticalAlignment="Center"/></StackPanel>
+                                    <StackPanel Orientation="Horizontal"><TextBlock Text="&#xED62;" FontFamily="{DynamicResource IconFont}" FontSize="14" Width="24" Foreground="{DynamicResource TextPrimary}"/><TextBlock Text="{DynamicResource Str_Lbl_Clear}" Foreground="{DynamicResource TextPrimary}" VerticalAlignment="Center"/></StackPanel>
                                 </Button>
                             </StackPanel>
                             </Grid>
@@ -1529,7 +1556,7 @@
                                     <ControlTemplate TargetType="Button">
                                         <Border Background="Transparent">
                                             <TextBlock Text="&#xE946;"
-                                                       FontFamily="Segoe MDL2 Assets" FontSize="15"
+                                                       FontFamily="{DynamicResource IconFont}" FontSize="15"
                                                        Foreground="{DynamicResource TextPrimary}"
                                                        HorizontalAlignment="Center" VerticalAlignment="Center">
                                                 <TextBlock.Effect>
@@ -1587,7 +1614,7 @@
                                     <ControlTemplate TargetType="Button">
                                         <Border Background="Transparent">
                                             <TextBlock Text="&#xE713;"
-                                                       FontFamily="Segoe MDL2 Assets"
+                                                       FontFamily="{DynamicResource IconFont}"
                                                        Foreground="{DynamicResource TextPrimary}"
                                                        FontSize="16"
                                                        HorizontalAlignment="Center"
@@ -1987,7 +2014,7 @@
                             </ToggleButton.Template>
                             <DockPanel LastChildFill="True">
                                 <TextBlock DockPanel.Dock="Right"
-                                           FontFamily="Segoe MDL2 Assets" FontSize="10"
+                                           FontFamily="{DynamicResource IconFont}" FontSize="10"
                                            VerticalAlignment="Center" Margin="6,0,0,0"
                                            Foreground="{DynamicResource TextSecondary}">
                                     <!-- Up chevron when the section is collapsed, down when expanded. -->
@@ -2166,7 +2193,7 @@
                             </ToggleButton.Template>
                             <DockPanel LastChildFill="True">
                                 <TextBlock DockPanel.Dock="Right"
-                                           FontFamily="Segoe MDL2 Assets" FontSize="10"
+                                           FontFamily="{DynamicResource IconFont}" FontSize="10"
                                            VerticalAlignment="Center" Margin="6,0,0,0"
                                            Foreground="{DynamicResource TextSecondary}">
                                     <!-- Up chevron when the section is collapsed, down when expanded. -->
@@ -2186,6 +2213,12 @@
                         </ToggleButton>
                         </Grid>
                         <StackPanel x:Name="ThemeSubmenu" Visibility="Collapsed" Margin="10,2,0,6">
+                                    <!-- Default: follow the Windows light/dark app setting, live. -->
+                                    <RadioButton x:Name="ThemeSystemRadio"
+                                                 Content="{DynamicResource Str_Theme_System}"
+                                                 GroupName="ThemeGroup"
+                                                 Style="{StaticResource ThemeRadio}"
+                                                 Checked="ThemeSystemRadio_Checked"/>
                                     <RadioButton x:Name="ThemeDarkRadio"
                                                  Content="{DynamicResource Str_Theme_Dark}"
                                                  GroupName="ThemeGroup"
@@ -2271,7 +2304,7 @@
                             </ToggleButton.Template>
                             <DockPanel LastChildFill="True">
                                 <TextBlock DockPanel.Dock="Right"
-                                           FontFamily="Segoe MDL2 Assets" FontSize="10"
+                                           FontFamily="{DynamicResource IconFont}" FontSize="10"
                                            VerticalAlignment="Center" Margin="6,0,0,0"
                                            Foreground="{DynamicResource TextSecondary}">
                                     <!-- Up chevron when the section is collapsed, down when expanded. -->
@@ -2343,7 +2376,7 @@
                             </ToggleButton.Template>
                             <DockPanel LastChildFill="True">
                                 <TextBlock DockPanel.Dock="Right"
-                                           FontFamily="Segoe MDL2 Assets" FontSize="10"
+                                           FontFamily="{DynamicResource IconFont}" FontSize="10"
                                            VerticalAlignment="Center" Margin="6,0,0,0"
                                            Foreground="{DynamicResource TextSecondary}">
                                     <TextBlock.Style>
@@ -2397,7 +2430,7 @@
                             </ToggleButton.Template>
                             <DockPanel LastChildFill="True">
                                 <TextBlock DockPanel.Dock="Right"
-                                           FontFamily="Segoe MDL2 Assets" FontSize="10"
+                                           FontFamily="{DynamicResource IconFont}" FontSize="10"
                                            VerticalAlignment="Center" Margin="6,0,0,0"
                                            Foreground="{DynamicResource TextSecondary}">
                                     <!-- Up chevron when the section is collapsed, down when expanded. -->

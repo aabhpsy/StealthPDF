@@ -53,25 +53,42 @@ namespace StealthPDF
         // OCR languages (multi-select, on-demand download)
         // ============================================================
 
-        // Tesseract code -> display name. English and Nepali are BUNDLED into the EXE (High Quality
-        // models) so they work fully offline; the rest download on demand into
-        // OcrNativeBootstrap.TessDataDir on first use.
+        // Tesseract code -> display name. English and Nepali are BUNDLED into the EXE as the small
+        // standard (tessdata_fast) models, about 5 MB together, so they work fully offline out of the
+        // box. Every other language, and the larger high quality models, download on demand into
+        // OcrNativeBootstrap.TessDataDir the first time they are picked (typically 1 to 4 MB each).
         private static readonly (string Code, string Name)[] OcrLanguageCatalog =
         [
             ("eng", "English"),
             ("nep", "Nepali (नेपाली)"),
-            ("spa", "Spanish"),
-            ("fra", "French"),
-            ("deu", "German"),
-            ("tur", "Turkish"),
-            ("ben", "Bengali"),
-            ("chi_sim", "Chinese (Simplified)"),
-            ("chi_tra", "Chinese (Traditional)"),
+            ("hin", "Hindi (हिन्दी)"),
+            ("spa", "Spanish (Español)"),
+            ("por", "Portuguese (Português)"),
+            ("fra", "French (Français)"),
+            ("deu", "German (Deutsch)"),
+            ("ita", "Italian (Italiano)"),
+            ("nld", "Dutch (Nederlands)"),
+            ("pol", "Polish (Polski)"),
+            ("tur", "Turkish (Türkçe)"),
+            ("rus", "Russian (Русский)"),
+            ("ukr", "Ukrainian (Українська)"),
+            ("ara", "Arabic (العربية)"),
+            ("ben", "Bengali (বাংলা)"),
+            ("tam", "Tamil (தமிழ்)"),
+            ("tha", "Thai (ไทย)"),
+            ("vie", "Vietnamese (Tiếng Việt)"),
+            ("ind", "Indonesian (Bahasa Indonesia)"),
+            ("jpn", "Japanese (日本語)"),
+            ("jpn_vert", "Japanese, vertical (日本語 縦書き)"),
+            ("kor", "Korean (한국어)"),
+            ("chi_sim", "Chinese, Simplified (简体中文)"),
+            ("chi_tra", "Chinese, Traditional (繁體中文)"),
         ];
 
         // Languages whose traineddata ship embedded in the EXE (see csproj OcrTessData embeds +
         // OcrNativeBootstrap.EnsureLanguageData). They are always present, so never offered as a
-        // download and marked HQ on extraction.
+        // download. They ship as standard models, so turning on High Quality upgrades them like any
+        // other installed language.
         private static readonly HashSet<string> BundledOcrLanguages =
             new(StringComparer.Ordinal) { "eng", "nep" };
 
@@ -105,9 +122,8 @@ namespace StealthPDF
         private void SetOcrHighQuality(bool on) => App.SetSetting("OcrHighQuality", on ? "1" : "0");
 
         // Download URL for a language's traineddata, honoring the HQ preference.
-        // Standard tier uses tessdata_fast: the same integer LSTM model as the full "tessdata" repo but without
-        // the unused legacy-engine data, so it is ~4MB instead of ~22MB with identical LSTM accuracy. HQ uses
-        // tessdata_best (float LSTM): larger (~14MB) but the most accurate.
+        // Standard tier uses tessdata_fast: smaller, faster integer LSTM networks (a few MB each), a little
+        // less accurate than the others. HQ uses tessdata_best (float LSTM): larger (~14MB) but the most accurate.
         private string LanguageDataUrl(string code) => OcrHighQuality
             ? $"https://raw.githubusercontent.com/tesseract-ocr/tessdata_best/main/{code}.traineddata"
             : $"https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/main/{code}.traineddata";
@@ -140,9 +156,6 @@ namespace StealthPDF
         private MenuItem BuildLanguageMenu()
         {
             string tessDir = OcrNativeBootstrap.EnsureLanguageData();   // self-extract bundled English + Nepali
-            // Bundled langs ship High Quality, so record them once as HQ so the HQ toggle never
-            // re-downloads them (and turning HQ off->on is a no-op for these).
-            foreach (var b in BundledOcrLanguages) MarkLanguageHq(b, true);
             var selected = GetSelectedOcrLanguages();
             bool hqPref = OcrHighQuality;
 
@@ -673,16 +686,22 @@ namespace StealthPDF
         // to a Letter-width page and preserve the source pixel aspect ratio.
         private static (int pages, int words) BuildSearchablePdf(string src, string outPath, Action<int, int> report, CancellationToken ct, string language)
         {
-            // Cache one XFont per integer point size so a page of words doesn't allocate thousands of fonts.
-            var fontCache = new Dictionary<int, XFont>();
-            XFont FontFor(double heightPt)
+            // Cache one XFont per (family, integer point size) so a page of words doesn't allocate thousands
+            // of fonts. The family is Arial unless a word has characters Arial cannot draw (Japanese,
+            // Chinese, Korean, Devanagari, ...); then it is the Windows font for that script, so the
+            // invisible text layer maps back to the right characters for search and copy.
+            var fontCache = new Dictionary<(string, int), XFont>();
+            var familyCache = new Dictionary<string, string>(StringComparer.Ordinal);
+            XFont FontFor(double heightPt, string word)
             {
-                int key = Math.Max(4, (int)Math.Round(heightPt));
-                if (!fontCache.TryGetValue(key, out var f))
+                if (!familyCache.TryGetValue(word, out var family))
+                    familyCache[word] = family = StealthPDF.Services.Fonts.TextFontFallback.ForText("Arial", word);
+                int size = Math.Max(4, (int)Math.Round(heightPt));
+                if (!fontCache.TryGetValue((family, size), out var f))
                 {
-                    try { f = new XFont("Arial", key, XFontStyle.Regular); }
-                    catch { f = new XFont("Segoe UI", key, XFontStyle.Regular); }
-                    fontCache[key] = f;
+                    try { f = new XFont(family, size, XFontStyle.Regular); }
+                    catch { f = new XFont("Segoe UI", size, XFontStyle.Regular); }
+                    fontCache[(family, size)] = f;
                 }
                 return f;
             }
@@ -771,7 +790,7 @@ namespace StealthPDF
                     double bh = Math.Max(1, (word.Bottom - word.Top) * sy);
                     try
                     {
-                        gfx.DrawString(word.Text, FontFor(bh), invisible, bx, by);
+                        gfx.DrawString(word.Text, FontFor(bh, word.Text), invisible, bx, by);
                         totalWords++;
                     }
                     catch { /* a single word that won't lay out should not abort the page */ }

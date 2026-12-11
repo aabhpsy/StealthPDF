@@ -151,6 +151,7 @@
 
 
     <!-- ── Theme names ────────────────────────────────────────────────── -->
+    <sys:String x:Key="Str_Theme_System">跟隨 Windows</sys:String>
     <sys:String x:Key="Str_Theme_Dark">深色</sys:String>
     <sys:String x:Key="Str_Theme_Light">淺色</sys:String>
     <sys:String x:Key="Str_Theme_Black">黑色</sys:String>

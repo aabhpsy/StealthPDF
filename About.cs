@@ -190,10 +190,11 @@ namespace StealthPDF
 
         private void AboutUpdateButton_Click(object sender, RoutedEventArgs e) => DoSelfUpdateAsync();
 
-        // One-click self-update: downloads the released exe, verifies it against the published
-        // SHA256SUMS.txt, then hands off to a small batch that waits for this process to exit,
-        // swaps the exe in place, and relaunches with the currently-open PDF. Falls back to the
-        // releases page if anything fails (offline, checksum mismatch, unwritable location).
+        // One-click self-update. Releases ship an installer and a portable ZIP, never a bare EXE,
+        // so an installed copy downloads StealthPDF-Setup-<version>.exe, checks it against the
+        // release's SHA256SUMS.txt, and runs it silently once this process has exited (Inno Setup
+        // upgrades in place, keeping the user's settings). A portable copy, or any failure
+        // (offline, checksum mismatch), opens the release page so the user can update by hand.
         private async void DoSelfUpdateAsync()
         {
             var tag = _updateTag;
@@ -206,6 +207,25 @@ namespace StealthPDF
                 return;
             }
 
+            var releasePage = $"https://github.com/aabhpsy/StealthPDF/releases/tag/{tag}";
+            var curExe = Process.GetCurrentProcess().MainModule!.FileName;
+            var appDir = System.IO.Path.GetDirectoryName(curExe) ?? "";
+            // Installed by the setup (has an uninstaller) or by the app's own "Install StealthPDF" into the same
+            // folder the setup uses; either way the setup can upgrade it in place.
+            bool installed = File.Exists(System.IO.Path.Combine(appDir, "unins000.exe")) ||
+                string.Equals(System.IO.Path.GetFullPath(appDir).TrimEnd('\\'), System.IO.Path.GetFullPath(App.InstallDir).TrimEnd('\\'),
+                              StringComparison.OrdinalIgnoreCase);
+
+            if (!installed)
+            {
+                StealthDialog.Show(this,
+                    $"StealthPDF {tag} is available.\n\nThis is the portable version, so the release page will open. " +
+                    "Download the new portable ZIP and replace this folder with it.",
+                    "StealthPDF", MessageBoxButton.OK, MessageBoxImage.Information);
+                OpenUrl(releasePage);
+                return;
+            }
+
             var confirm = StealthDialog.Show(this,
                 $"Download and install StealthPDF {tag}?\n\nThe app will close and reopen automatically.",
                 "StealthPDF", MessageBoxButton.OKCancel, MessageBoxImage.Question);
@@ -214,57 +234,54 @@ namespace StealthPDF
             AboutUpdateButton.IsEnabled = false;
             AboutUpdateText.Text = "Downloading...";
 
-            string? newExe = null;
+            string? setupPath = null;
             try
             {
                 System.Net.ServicePointManager.SecurityProtocol |= System.Net.SecurityProtocolType.Tls12;
-                using var http = new System.Net.Http.HttpClient { Timeout = TimeSpan.FromSeconds(90) };
+                using var http = new System.Net.Http.HttpClient { Timeout = TimeSpan.FromMinutes(5) };
                 http.DefaultRequestHeaders.UserAgent.ParseAdd("StealthPDF-UpdateCheck");
 
-                var exeUrl  = $"https://github.com/aabhpsy/StealthPDF/releases/download/{tag}/StealthPDF.exe";
-                var sumsUrl = $"https://raw.githubusercontent.com/aabhpsy/StealthPDF/{tag}/SHA256SUMS.txt";
+                var version   = tag.TrimStart('v', 'V');
+                var setupName = $"StealthPDF-Setup-{version}.exe";
+                var baseUrl   = $"https://github.com/aabhpsy/StealthPDF/releases/download/{tag}/";
 
-                var exeBytes = await http.GetByteArrayAsync(exeUrl);
-                var sumsTxt  = await http.GetStringAsync(sumsUrl);
+                var setupBytes = await http.GetByteArrayAsync(baseUrl + setupName);
+                var sumsTxt    = await http.GetStringAsync(baseUrl + "SHA256SUMS.txt");
 
-                // Find the expected hash for StealthPDF.exe
+                // Lines look like "<hash>  <file>" (sha256sum style) or "<file> <hash>"; accept both,
+                // and ignore a byte-order mark, which .NET Framework does not treat as whitespace.
                 string? expected = null;
-                foreach (var line in sumsTxt.Replace("\r", "").Split('\n'))
+                foreach (var raw in sumsTxt.Replace("\r", "").Split('\n'))
                 {
-                    if (line.TrimStart().StartsWith("StealthPDF.exe", StringComparison.OrdinalIgnoreCase))
-                    {
-                        var parts = line.Split([' ', '\t'], StringSplitOptions.RemoveEmptyEntries);
-                        if (parts.Length >= 2) expected = parts[^1];
-                        break;
-                    }
+                    var parts = raw.Trim().Trim('\uFEFF').Split([' ', '\t', '*'], StringSplitOptions.RemoveEmptyEntries);
+                    if (parts.Length < 2) continue;
+                    if (parts[^1].Equals(setupName, StringComparison.OrdinalIgnoreCase)) { expected = parts[0]; break; }
+                    if (parts[0].Equals(setupName, StringComparison.OrdinalIgnoreCase)) { expected = parts[^1]; break; }
                 }
                 if (string.IsNullOrEmpty(expected)) throw new Exception("checksum entry not found");
 
                 string actual;
                 using (var sha = System.Security.Cryptography.SHA256.Create())
-                    actual = BitConverter.ToString(sha.ComputeHash(exeBytes)).Replace("-", "");
+                    actual = BitConverter.ToString(sha.ComputeHash(setupBytes)).Replace("-", "");
                 if (!actual.Equals(expected, StringComparison.OrdinalIgnoreCase))
                     throw new Exception("checksum mismatch");
 
-                newExe = System.IO.Path.Combine(System.IO.Path.GetTempPath(), $"StealthPDF_update_{Guid.NewGuid():N}.exe");
-                File.WriteAllBytes(newExe, exeBytes);
+                setupPath = System.IO.Path.Combine(System.IO.Path.GetTempPath(), $"StealthPDF_update_{Guid.NewGuid():N}.exe");
+                File.WriteAllBytes(setupPath, setupBytes);
             }
             catch
             {
                 // Offline, timed out, or verification failed: restore the button and open the
-                // releases page so the user can update manually.
+                // release page so the user can update manually.
                 AboutUpdateButton.IsEnabled = true;
                 AboutUpdateText.Text = $"Update available: {tag}";
-                try { Process.Start(new ProcessStartInfo(
-                    "https://github.com/aabhpsy/StealthPDF/releases/latest") { UseShellExecute = true }); }
-                catch { }
+                OpenUrl(releasePage);
                 return;
             }
 
-            // Apply the update after we exit, then relaunch reopening the current PDF.
+            // Run the installer after we exit, then relaunch reopening the current PDF.
             try
             {
-                var curExe = Process.GetCurrentProcess().MainModule!.FileName;
                 var reopen = _originalFile ?? _currentFile;
                 var pid    = Process.GetCurrentProcess().Id;
                 var relArg = string.IsNullOrEmpty(reopen) ? "" : $" \"{reopen}\"";
@@ -275,9 +292,9 @@ namespace StealthPDF
                     ":wait\r\n" +
                     $"tasklist /fi \"PID eq {pid}\" 2>nul | find \"{pid}\" >nul\r\n" +
                     "if not errorlevel 1 ( ping -n 2 127.0.0.1 >nul & goto wait )\r\n" +
-                    $"copy /y \"{newExe}\" \"{curExe}\" >nul\r\n" +
+                    $"start \"\" /wait \"{setupPath}\" /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP-\r\n" +
                     $"start \"\" \"{curExe}\"{relArg}\r\n" +
-                    $"del \"{newExe}\" >nul 2>&1\r\n" +
+                    $"del \"{setupPath}\" >nul 2>&1\r\n" +
                     "del \"%~f0\" >nul 2>&1\r\n");
 
                 Process.Start(new ProcessStartInfo("cmd.exe", $"/c \"{bat}\"")
@@ -293,6 +310,12 @@ namespace StealthPDF
                 AboutUpdateButton.IsEnabled = true;
                 AboutUpdateText.Text = $"Update available: {tag}";
             }
+        }
+
+        private static void OpenUrl(string url)
+        {
+            try { Process.Start(new ProcessStartInfo(url) { UseShellExecute = true }); }
+            catch { }
         }
     }
 }

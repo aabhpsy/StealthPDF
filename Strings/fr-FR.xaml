@@ -134,6 +134,7 @@ Vous pourrez désinstaller le programme à tout moment via « Ajouter ou supprim
     <sys:String x:Key="Str_Dlg_AppTitle">StealthPDF</sys:String>
 
     <!-- Theme names -->
+    <sys:String x:Key="Str_Theme_System">Comme Windows</sys:String>
     <sys:String x:Key="Str_Theme_Dark">Sombre</sys:String>
     <sys:String x:Key="Str_Theme_Light">Clair</sys:String>
     <sys:String x:Key="Str_Theme_HighContrast">Contraste élevé</sys:String>
