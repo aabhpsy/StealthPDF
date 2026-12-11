@@ -5,6 +5,7 @@ using System.Windows.Controls;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Threading;
+using Microsoft.Win32;
 
 namespace StealthPDF.Services
 {
@@ -32,6 +33,12 @@ namespace StealthPDF.Services
         private static DarkAccent _lightAccent = DarkAccent.Blue;
         private static DarkAccent _blackAccent = DarkAccent.Blue;
 
+        // True while the app follows the Windows "app mode" (light or dark). This is the default for a
+        // fresh install; picking any theme by hand turns it off, picking "Match Windows" turns it back on.
+        private static bool _followSystem;
+        private static bool _listening;
+        public static bool FollowsSystem => _followSystem;
+
         public static Theme Current => _current;
         public static DarkAccent DarkAccentChoice  => _darkAccent;
         public static DarkAccent LightAccentChoice => _lightAccent;
@@ -58,7 +65,16 @@ namespace StealthPDF.Services
             var saved = App.GetSetting("Theme");
             // Back-compat: the Black theme's enum value was renamed from "HighContrast".
             if (saved == "HighContrast") saved = nameof(Theme.Black);
-            _current = Enum.TryParse<Theme>(saved, out var t) ? t : Theme.Dark;
+            if (string.IsNullOrEmpty(saved) || saved == SystemSetting)
+            {
+                _followSystem = true;
+                _current = SystemTheme();
+                StartListening();
+            }
+            else
+            {
+                _current = Enum.TryParse<Theme>(saved, out var t) ? t : Theme.Dark;
+            }
             _darkAccent  = Enum.TryParse<DarkAccent>(App.GetSetting("DarkAccent"),  out var da) ? da : DarkAccent.Blue;
             _lightAccent = Enum.TryParse<DarkAccent>(App.GetSetting("LightAccent"), out var la) ? la : DarkAccent.Blue;
             _blackAccent = Enum.TryParse<DarkAccent>(App.GetSetting("BlackAccent"), out var ba) ? ba : DarkAccent.Blue;
@@ -87,10 +103,62 @@ namespace StealthPDF.Services
         /// </summary>
         public static void Apply(Theme theme)
         {
+            _followSystem = false;
             _current = theme;
             App.SetSetting("Theme", theme.ToString());
             ApplyInternal(theme, applyDwm: true);
             ThemeChanged?.Invoke();
+        }
+
+        private const string SystemSetting = "System";
+
+        /// <summary>
+        /// Follow the Windows light/dark app setting from now on, including later changes made while
+        /// the app is open.
+        /// </summary>
+        public static void ApplySystem()
+        {
+            _followSystem = true;
+            App.SetSetting("Theme", SystemSetting);
+            StartListening();
+            _current = SystemTheme();
+            ApplyInternal(_current, applyDwm: true);
+            ThemeChanged?.Invoke();
+        }
+
+        // Windows stores the app mode in HKCU ...\Themes\Personalize\AppsUseLightTheme (0 = dark).
+        // Missing on Windows builds older than 1809, where the classic light look is the default.
+        private static Theme SystemTheme()
+        {
+            try
+            {
+                using var key = Registry.CurrentUser.OpenSubKey(
+                    @"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize");
+                if (key?.GetValue("AppsUseLightTheme") is int v) return v == 0 ? Theme.Dark : Theme.Light;
+            }
+            catch { /* policy-restricted registry: fall through */ }
+            return Theme.Light;
+        }
+
+        private static void StartListening()
+        {
+            if (_listening) return;
+            _listening = true;
+            SystemEvents.UserPreferenceChanged += (_, e) =>
+            {
+                if (!_followSystem || e.Category != UserPreferenceCategory.General) return;
+                var app = Application.Current;
+                if (app == null) return;
+                app.Dispatcher.BeginInvoke((Action)(() =>
+                {
+                    if (!_followSystem) return;
+                    var next = SystemTheme();
+                    if (next == _current) return;
+                    _current = next;
+                    ApplyInternal(next, applyDwm: true);
+                    ThemeChanged?.Invoke();
+                }));
+            };
         }
 
         /// <summary>

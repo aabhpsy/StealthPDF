@@ -33,13 +33,15 @@ namespace StealthPDF
             if (SettingsOverlay.Visibility == Visibility.Visible) { SlideSettingsClosed(); return; }
             // Sync radio buttons to current theme before showing
             var cur = ThemeManager.Current;
-            ThemeDarkRadio.IsChecked  = cur == Theme.Dark;
-            ThemeLightRadio.IsChecked = cur == Theme.Light;
+            bool sys = ThemeManager.FollowsSystem;
+            ThemeSystemRadio.IsChecked = sys;
+            ThemeDarkRadio.IsChecked  = !sys && cur == Theme.Dark;
+            ThemeLightRadio.IsChecked = !sys && cur == Theme.Light;
             ThemeHCRadio.IsChecked    = cur == Theme.Black;
             ThemeBloodRadio.IsChecked = cur == Theme.Blood;
             ThemeGreedRadio.IsChecked    = cur == Theme.Greed;
             ThemeCyanoticRadio.IsChecked = cur == Theme.Cyanotic;
-            ThemeCurrentLabel.Text       = ThemeDisplayName(cur);
+            ThemeCurrentLabel.Text       = sys ? Loc("Str_Theme_System") : ThemeDisplayName(cur);
             UpdateAccentDotSelection();
             UpdateAccentRowsVisibility(animate: false);
             // Sync language picker
@@ -331,6 +333,15 @@ namespace StealthPDF
 
             // The crop bar's buttons snapshot accent colors (UiKit), so rebuild it in the new theme.
             RebuildCropBarForLocale();
+        }
+
+        private void ThemeSystemRadio_Checked(object sender, RoutedEventArgs e)
+        {
+            if (ThemeManager.FollowsSystem) return;   // radio synced on open; nothing changed
+            ThemeManager.ApplySystem();
+            if (ThemeCurrentLabel is not null) ThemeCurrentLabel.Text = Loc("Str_Theme_System");
+            UpdateAccentDotSelection();
+            UpdateAccentRowsVisibility(animate: true);
         }
 
         private void ThemeDarkRadio_Checked(object sender, RoutedEventArgs e)     => SelectTheme(Theme.Dark);

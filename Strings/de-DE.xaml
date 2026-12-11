@@ -149,6 +149,7 @@ Sie können das Programm jederzeit über „Programme hinzufügen oder entfernen
 
 
     <!-- ── Theme names ────────────────────────────────────────────────── -->
+    <sys:String x:Key="Str_Theme_System">Wie Windows</sys:String>
     <sys:String x:Key="Str_Theme_Dark">Dunkel</sys:String>
     <sys:String x:Key="Str_Theme_Light">Hell</sys:String>
     <sys:String x:Key="Str_Theme_Black">Schwarz</sys:String>

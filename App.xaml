@@ -30,7 +30,8 @@
             <FontFamily x:Key="WordmarkFont">Segoe UI Variable Display, Segoe UI Semibold, Segoe UI</FontFamily>
             <FontFamily x:Key="WordmarkFontPdf">Segoe UI Variable Display, Segoe UI Semibold, Segoe UI</FontFamily>
             <FontFamily x:Key="MonoFont">Cascadia Mono, Consolas</FontFamily>
-            <FontFamily x:Key="IconFont">Segoe MDL2 Assets</FontFamily>
+            <!-- Fluent icons on Windows 11, MDL2 on Windows 10 (same code points, per-glyph fallback). -->
+            <FontFamily x:Key="IconFont">Segoe Fluent Icons, Segoe MDL2 Assets</FontFamily>
 
             <!-- Corner radii (one rounding scale for the whole app) -->
             <CornerRadius x:Key="RadControl">3</CornerRadius>
