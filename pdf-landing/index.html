@@ -231,18 +231,21 @@ html[data-theme="light"] .blurb h3, html[data-theme="light"] .feature-card h3 { 
 <script src="kp.js?v=3"></script>
 <script>
 (function () {
-  var SHOTS = [];
-  for (var i = 1; i <= 14; i++) SHOTS.push('screenshots/' + (i < 10 ? '0' + i : '' + i) + '.png');
+  // Real StealthPDF screens, taken by the Screenshots workflow on a Windows runner.
+  var SHOTS = [
+    { src: 'screenshots/main-light.webp', alt: 'StealthPDF main window in the light theme, showing a three-page agreement with page thumbnails' },
+    { src: 'screenshots/main-dark.webp', alt: 'StealthPDF main window in the dark theme, showing the same agreement at 100% zoom' }
+  ];
   var sbThumbs = document.getElementById('sbThumbs');
   var lightbox = document.getElementById('lightbox');
   var lightboxImg = document.getElementById('lightboxImg');
 
   // Build the sidebar screenshot thumbnails (scrollable, like the app). Click = pop out.
-  SHOTS.forEach(function (src, idx) {
+  SHOTS.forEach(function (shot, idx) {
     var b = document.createElement('button');
     b.className = 'sb-thumb'; b.title = 'Screenshot ' + (idx + 1);
-    b.innerHTML = '<img src="' + src + '" alt="StealthPDF screenshot ' + (idx + 1) + '" loading="lazy">';
-    b.addEventListener('click', function () { openLightbox(src); });
+    b.innerHTML = '<img src="' + shot.src + '" alt="' + shot.alt + '" loading="lazy" width="1440" height="900">';
+    b.addEventListener('click', function () { openLightbox(shot.src); });
     sbThumbs.appendChild(b);
   });
 

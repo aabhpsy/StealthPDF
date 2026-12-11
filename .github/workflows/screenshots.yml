@@ -6,11 +6,6 @@ name: Screenshots
 
 on:
   workflow_dispatch:
-  # Temporary: also run on pushes to this branch so the screenshots can be taken before the
-  # workflow exists on main (workflow_dispatch only offers workflows that are on main).
-  # Remove before merging.
-  push:
-    branches: [ slim-windows-build ]
 
 permissions:
   contents: read
@@ -148,26 +143,6 @@ jobs:
           if (Test-Path $logs) {
             Copy-Item -Recurse $logs shots\logs
             Get-ChildItem $logs -File | ForEach-Object { Write-Host "=== $($_.Name)"; Get-Content $_.FullName -TotalCount 80 }
-          }
-
-      # Temporary: print each screenshot as base64 JPEG in the log, for review from places that
-      # cannot download artifacts. Remove before merging.
-      - name: Print screenshots to the log (temporary)
-        if: always()
-        shell: pwsh
-        run: |
-          Add-Type -AssemblyName System.Drawing
-          $codec = [System.Drawing.Imaging.ImageCodecInfo]::GetImageEncoders() | Where-Object MimeType -eq 'image/jpeg'
-          $ep = New-Object System.Drawing.Imaging.EncoderParameters 1
-          $ep.Param[0] = New-Object System.Drawing.Imaging.EncoderParameter ([System.Drawing.Imaging.Encoder]::Quality), 80L
-          Get-ChildItem shots -Filter *.png | ForEach-Object {
-            $img = [System.Drawing.Image]::FromFile($_.FullName)
-            $ms = New-Object System.IO.MemoryStream
-            $img.Save($ms, $codec, $ep); $img.Dispose()
-            $b64 = [Convert]::ToBase64String($ms.ToArray())
-            Write-Host "SHOT-BEGIN $($_.BaseName)"
-            for ($i = 0; $i -lt $b64.Length; $i += 4000) { Write-Host $b64.Substring($i, [Math]::Min(4000, $b64.Length - $i)) }
-            Write-Host "SHOT-END $($_.BaseName)"
           }
 
       - name: Upload screenshots

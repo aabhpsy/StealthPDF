@@ -6,6 +6,8 @@ StealthPDF is a free and open-source PDF editor for Windows. It can view, annota
 
 > **StealthPDF** is a community fork and rebrand of the original **KillerPDF** project by **Steve the Killer**, released under GPLv3. This fork is maintained by **[@aabhpsy](https://github.com/aabhpsy)**.
 
+![StealthPDF in the light theme](pdf-landing/screenshots/main-light.webp)
+
 ## Features
 
 ### Viewing & navigation
