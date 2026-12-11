@@ -1108,6 +1108,9 @@
                             <MenuItem Header="{DynamicResource Str_Menu_File_Open}" Click="Open_Click"/>
                             <MenuItem Header="{DynamicResource Str_Menu_File_OpenRecent}" Click="OpenRecent_Click"/>
                             <Separator/>
+                            <MenuItem Header="{DynamicResource Str_Menu_File_CreateFromFiles}" Click="CreateFromFiles_Click"/>
+                            <MenuItem Header="{DynamicResource Str_Menu_File_Scan}" Click="Scan_Click"/>
+                            <Separator/>
                             <MenuItem Header="{DynamicResource Str_Menu_File_Close}" Click="CloseFile_Click" x:Name="MenuFile_Close"/>
                             <MenuItem Header="{DynamicResource Str_Menu_File_Save}" Click="Save_Click" x:Name="MenuFile_Save"/>
                             <MenuItem Header="{DynamicResource Str_Menu_File_SaveAs}" Click="SaveMenu_Click"/>

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using System.Linq;
 using System.Windows;
@@ -17,22 +17,30 @@ namespace StealthPDF
     {
         private void Scan_Click(object sender, RoutedEventArgs e) => OpenScanDialog();
 
-        // Presents a small options window (device, DPI, color, duplex, OCR-after) and runs the scan.
-        // Kept self-contained so it can be reused from the toolbar button or a future menu entry.
-        private void OpenScanDialog()
-        {
-            if (!ScannerService.HasScanner())
-            {
-                StealthDialog.Show(this, Loc("Str_Scan_NoneFound"), "StealthPDF",
-                    MessageBoxButton.OK, MessageBoxImage.Warning);
-                return;
-            }
+        // Looks for scanners off the UI thread (asking the TWAIN helper can take a few seconds), then
+        // shows the options window. When none is found the window still opens with the "let Windows
+        // pick" choice, because the Windows picker can sometimes reach a scanner the list missed.
+        private bool _scanLookup;   // a scanner search is running; a second click waits for it
 
-            var scanners = ScannerService.ListScanners();
+        private async void OpenScanDialog()
+        {
+            if (_scanLookup) return;
+            _scanLookup = true;
+            SetStatus(Loc("Str_Scan_Looking"));
+            System.Collections.Generic.List<(string id, string name)> scanners;
+            try { scanners = await System.Threading.Tasks.Task.Run(() => ScannerService.ListScanners()); }
+            catch { scanners = new System.Collections.Generic.List<(string id, string name)>(); }
+            _scanLookup = false;
+            SetStatus("");
+            ShowScanOptions(scanners);
+        }
+
+        private void ShowScanOptions(System.Collections.Generic.List<(string id, string name)> scanners)
+        {
             var dlg = new Window
             {
                 Title = Loc("Str_Scan_Title"),
-                Width = 360, Height = 360,
+                Width = 380, SizeToContent = SizeToContent.Height,
                 WindowStartupLocation = WindowStartupLocation.CenterOwner,
                 Owner = this,
                 ResizeMode = ResizeMode.NoResize,
@@ -40,6 +48,9 @@ namespace StealthPDF
             };
 
             var panel = new StackPanel { Margin = new Thickness(20) };
+            if (scanners.Count == 0)
+                panel.Children.Add(new TextBlock { Text = Loc("Str_Scan_NoneListed"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 14),
+                                                   Foreground = (System.Windows.Media.Brush)FindResource("TextPrimary") });
 
             panel.Children.Add(new TextBlock { Text = Loc("Str_Scan_Device"), FontWeight = FontWeights.Bold, Margin = new Thickness(0, 0, 0, 4) });
             var deviceBox = new ComboBox { Margin = new Thickness(0, 0, 0, 14) };
