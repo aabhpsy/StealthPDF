@@ -48,23 +48,21 @@
     <sys:String x:Key="Str_TT_KeyboardShortcuts">Keyboard shortcuts (Ctrl+?)</sys:String>
     <sys:String x:Key="Str_TT_Settings">Settings</sys:String>
     <sys:String x:Key="Str_TT_About">About StealthPDF</sys:String>
-    <sys:String x:Key="Str_TT_FillSign">Fill &amp; Sign - add signature, fill fields, or free-type text on the page</sys:String>
+    <sys:String x:Key="Str_TT_FillSign">Fill &amp; Sign: sign the document, or click anywhere and type on it</sys:String>
     <sys:String x:Key="Str_TT_Unlock">Remove Password / Break Encryption (strip owner-password restrictions so the PDF can be edited &amp; printed)</sys:String>
     <sys:String x:Key="Str_Lbl_FillSign">Fill &amp; Sign</sys:String>
     <sys:String x:Key="Str_Lbl_Unlock">Unlock</sys:String>
     <!-- Fill &amp; Sign mode strings -->
-    <sys:String x:Key="Str_FS_Bar_Title">Fill &amp; Sign</sys:String>
     <sys:String x:Key="Str_FS_Mode_Signature">Signature</sys:String>
-    <sys:String x:Key="Str_FS_Mode_Fill">Fill Text</sys:String>
-    <sys:String x:Key="Str_FS_Mode_AddText">Add Text</sys:String>
-    <sys:String x:Key="Str_FS_Font">Font</sys:String>
-    <sys:String x:Key="Str_FS_Size">Size</sys:String>
-    <sys:String x:Key="Str_FS_Bold">Bold</sys:String>
-    <sys:String x:Key="Str_FS_Italic">Italic</sys:String>
+    <sys:String x:Key="Str_FS_Mode_Type">Type text</sys:String>
+    <sys:String x:Key="Str_FS_TT_Signature">Sign or initial: pick a saved signature, draw a new one, or use a picture of yours</sys:String>
+    <sys:String x:Key="Str_FS_TT_Type">Click anywhere on the page and type</sys:String>
+    <sys:String x:Key="Str_FS_Hint_Signature">Pick or draw a signature, then click on the page where it goes.</sys:String>
+    <sys:String x:Key="Str_FS_Hint_Type">Click anywhere and type. Font, size, color, bold, italic and underline are in the text bar at the top.</sys:String>
+    <sys:String x:Key="Str_FS_Status_Type">Click on the page to start typing</sys:String>
+    <sys:String x:Key="Str_FS_HasFields">This PDF has its own fill-in boxes. Click any shaded box to type in it, no tool needed.</sys:String>
     <sys:String x:Key="Str_FS_Exit">Exit Fill &amp; Sign</sys:String>
     <sys:String x:Key="Str_FS_Status_Signature">Choose a signature - it will be placed with a click</sys:String>
-    <sys:String x:Key="Str_FS_Status_Fill">Click a form field or blank line to type text</sys:String>
-    <sys:String x:Key="Str_FS_Status_AddText">Click anywhere to start typing</sys:String>
     <!-- Remove-password strings -->
     <sys:String x:Key="Str_Unlock_Title">Remove Password / Break Encryption</sys:String>
     <sys:String x:Key="Str_Unlock_NoDoc">Open a PDF first, then use Remove Password.</sys:String>
@@ -457,6 +455,22 @@ You can uninstall via Add/Remove Programs at any time.</sys:String>
     <sys:String x:Key="Str_Sig_DrawHere">Draw your signature here</sys:String>
     <sys:String x:Key="Str_Sig_Clear">Clear</sys:String>
     <sys:String x:Key="Str_Sig_SaveSig">Save Signature</sys:String>
+    <sys:String x:Key="Str_Sig_Keep">Keep for next time</sys:String>
+    <sys:String x:Key="Str_Sig_KeepHint">Ticked: new signatures are saved on this computer. Unticked: they work until StealthPDF closes and are never saved.</sys:String>
+    <sys:String x:Key="Str_Sig_OnlyNow">Only for now</sys:String>
+    <sys:String x:Key="Str_Sig_Delete">Delete this one</sys:String>
+    <sys:String x:Key="Str_Sig_DeleteConfirm">Delete this saved signature? It will be removed from this computer.</sys:String>
+    <sys:String x:Key="Str_Sig_ClearAll">Clear all</sys:String>
+    <sys:String x:Key="Str_Sig_ClearAllHint">Remove every saved signature and initials from this computer</sys:String>
+    <sys:String x:Key="Str_Sig_ClearAllConfirm">Remove every saved signature and initials from this computer? Signatures already placed in documents stay where they are.</sys:String>
+    <sys:String x:Key="Str_Sig_Cleared">Saved signatures cleared</sys:String>
+    <sys:String x:Key="Str_Sig_DrawFirst">Draw your signature in the box first.</sys:String>
+    <sys:String x:Key="Str_Sig_PlaceSig">Click on the page to place your signature</sys:String>
+    <sys:String x:Key="Str_Sig_PlaceInitials">Click on the page to place your initials</sys:String>
+    <sys:String x:Key="Str_Sig_ReadyPlace">Ready. Click on the page to place it.</sys:String>
+    <sys:String x:Key="Str_Sig_ImportTitle">Choose a picture of your signature</sys:String>
+    <sys:String x:Key="Str_Sig_ImportFilter">Pictures|*.png;*.jpg;*.jpeg;*.bmp;*.gif|All files|*.*</sys:String>
+    <sys:String x:Key="Str_Sig_ImportFailed">That picture could not be opened.&#x0a;{0}</sys:String>
 
     <!-- Crop confirm bar tooltips -->
     <sys:String x:Key="Str_TT_CropThisPage">Crop this page (Enter)</sys:String>

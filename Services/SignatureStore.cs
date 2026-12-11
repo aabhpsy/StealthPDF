@@ -42,8 +42,20 @@ namespace StealthPDF.Services
             try
             {
                 System.IO.Directory.CreateDirectory(_dir);
-                var json = JsonSerializer.Serialize(_items, new JsonSerializerOptions { WriteIndented = true });
-                System.IO.File.WriteAllText(_file, json);
+                // Signatures the user chose not to keep stay in memory only. Write to a temp file and
+                // move it into place so a crash mid-write can't leave a half-written signatures.json.
+                var keep = _items.Where(s => !s.SessionOnly).ToList();
+                var json = JsonSerializer.Serialize(keep, new JsonSerializerOptions { WriteIndented = true });
+                var tmp = _file + ".tmp";
+                System.IO.File.WriteAllText(tmp, json);
+                if (!System.IO.File.Exists(_file)) { System.IO.File.Move(tmp, _file); return; }
+                try { System.IO.File.Replace(tmp, _file, null); }
+                catch (System.IO.IOException)
+                {
+                    // Some drives (network shares, synced folders) refuse Replace; a plain copy still works.
+                    System.IO.File.Copy(tmp, _file, overwrite: true);
+                    System.IO.File.Delete(tmp);
+                }
             }
             catch { /* best effort */ }
         }
@@ -51,5 +63,11 @@ namespace StealthPDF.Services
         public void Add(SavedSignature sig) => _items.Add(sig);
 
         public void Remove(SavedSignature sig) => _items.Remove(sig);
+
+        /// <summary>Forgets every signature and initials, saved or session-only.</summary>
+        public void Clear() => _items.Clear();
+
+        /// <summary>True when at least one signature is kept on disk (not session-only).</summary>
+        public bool HasSaved => _items.Any(s => !s.SessionOnly);
     }
 }

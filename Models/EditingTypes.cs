@@ -201,5 +201,9 @@ namespace StealthPDF
         public double CanvasHeight { get; set; } = 150;
         /// <summary>Base-64 encoded PNG for imported image signatures. Null = drawn strokes.</summary>
         public string? ImageData { get; set; }
+        /// <summary>True for a signature the user chose not to keep: it is usable until the app closes
+        /// but is never written to signatures.json.</summary>
+        [System.Text.Json.Serialization.JsonIgnore]
+        public bool SessionOnly { get; set; }
     }
 }

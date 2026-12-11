@@ -27,6 +27,39 @@ namespace StealthPDF
 
         private void PersistSignatures() => _signatureStore.Persist();
 
+        // Whether a newly drawn or imported signature is written to disk. On by default (the old
+        // behaviour); when off, the signature works until StealthPDF closes and is never saved.
+        private static bool KeepNewSignatures
+        {
+            get => App.GetSetting("KeepSignatures") != "0";
+            set => App.SetSetting("KeepSignatures", value ? "1" : "0");
+        }
+
+        // Adds a new signature, keeping it on disk only when the user wants that.
+        private void StoreNewSignature(SavedSignature sig)
+        {
+            sig.SessionOnly = !KeepNewSignatures;
+            _signatureStore.Add(sig);
+            if (!sig.SessionOnly) PersistSignatures();
+        }
+
+        // Checkbox shared by the signature popup and the draw window, so the choice reads the same in both.
+        private CheckBox MakeKeepSignaturesBox()
+        {
+            var cb = new CheckBox
+            {
+                Content = Loc("Str_Sig_Keep"),
+                ToolTip = Loc("Str_Sig_KeepHint"),
+                IsChecked = KeepNewSignatures,
+                FontFamily = UiKit.UiFont,
+                FontSize = 11,
+                VerticalAlignment = VerticalAlignment.Center,
+                Foreground = (SolidColorBrush)FindResource("TextSecondary"),
+            };
+            cb.Click += (_, _) => KeepNewSignatures = cb.IsChecked == true;
+            return cb;
+        }
+
         // Rebuild the signature popup (if open) so its Loc()-built labels - section headers, pen sizes -
         // switch immediately on a language change rather than only on the next open.
         private void RefreshSignaturePopupLanguage()
@@ -401,8 +434,8 @@ namespace StealthPDF
                     _pendingSignature = sigCopy;
                     _annotationCanvas.Cursor = Cursors.Cross;
                     SetStatus(sigCopy.Kind == SignatureKind.Initials
-                        ? "Click on the page to place your initials"
-                        : "Click on the page to place your signature");
+                        ? Loc("Str_Sig_PlaceInitials")
+                        : Loc("Str_Sig_PlaceSig"));
                 };
                 item.MouseEnter += (s, e) =>
                     ((Border)s!).BorderBrush = (SolidColorBrush)FindResource("Accent");
@@ -411,6 +444,22 @@ namespace StealthPDF
 
                 var itemGrid = new Grid();
                 itemGrid.Children.Add(item);
+
+                // A signature the user chose not to keep says so on its tile.
+                if (sigCopy.SessionOnly)
+                {
+                    itemGrid.Children.Add(new Border
+                    {
+                        Background = new SolidColorBrush(Color.FromArgb(220, 60, 60, 60)),
+                        CornerRadius = new CornerRadius(2),
+                        Padding = new Thickness(4, 0, 4, 1),
+                        Margin = new Thickness(6, 0, 0, 4),
+                        HorizontalAlignment = HorizontalAlignment.Left,
+                        VerticalAlignment = VerticalAlignment.Bottom,
+                        IsHitTestVisible = false,
+                        Child = new TextBlock { Text = Loc("Str_Sig_OnlyNow"), Foreground = Brushes.White, FontFamily = UiKit.UiFont, FontSize = 9.5 },
+                    });
+                }
 
                 var delBtn = new Button
                 {
@@ -425,11 +474,21 @@ namespace StealthPDF
                     BorderThickness = new Thickness(0),
                     Cursor = Cursors.Hand,
                     Padding = new Thickness(0),
-                    Style = (Style)FindResource("ToolbarButton")
+                    Style = (Style)FindResource("ToolbarButton"),
+                    ToolTip = Loc("Str_Sig_Delete"),
                 };
                 delBtn.Click += (s, e) =>
                 {
+                    // A saved signature is gone for good once deleted, so ask first. A session-only one
+                    // was never on disk, so it just goes.
+                    if (!sigCopy.SessionOnly &&
+                        StealthDialog.Show(this, Loc("Str_Sig_DeleteConfirm"), "StealthPDF",
+                            MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
+                        return;
                     _signatureStore.Remove(sigCopy);
+                    if (ReferenceEquals(_pendingSignature, sigCopy)) _pendingSignature = null;
+                    if (ReferenceEquals(_activeSignatureChoice, sigCopy)) _activeSignatureChoice = null;
+                    if (ReferenceEquals(_activeInitialsChoice, sigCopy)) _activeInitialsChoice = null;
                     PersistSignatures();
                     ShowSignaturePopup(); // refresh
                 };
@@ -508,6 +567,36 @@ namespace StealthPDF
 
             AddSigSection(Loc("Str_Sig_Initials"), SignatureKind.Initials);
 
+            // Keep-or-not choice for new signatures, and a way to wipe them all from this computer.
+            var keepRow = new Grid { Margin = new Thickness(4, 10, 4, 2) };
+            keepRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            keepRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            var keepBox = MakeKeepSignaturesBox();
+            Grid.SetColumn(keepBox, 0);
+            keepRow.Children.Add(keepBox);
+            if (_signatureStore.Signatures.Count > 0)
+            {
+                var clearAll = UiKit.Make(Loc("Str_Sig_ClearAll"), accent: false);
+                clearAll.ToolTip = Loc("Str_Sig_ClearAllHint");
+                clearAll.Margin = new Thickness(8, 0, 0, 0);
+                clearAll.Click += (s, e) =>
+                {
+                    if (StealthDialog.Show(this, Loc("Str_Sig_ClearAllConfirm"), "StealthPDF",
+                            MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes)
+                        return;
+                    _signatureStore.Clear();
+                    _pendingSignature = null;
+                    _activeSignatureChoice = null;
+                    _activeInitialsChoice = null;
+                    PersistSignatures();
+                    SetStatus(Loc("Str_Sig_Cleared"));
+                    ShowSignaturePopup();
+                };
+                Grid.SetColumn(clearAll, 1);
+                keepRow.Children.Add(clearAll);
+            }
+            stack.Children.Add(keepRow);
+
             // Match the Settings/menu popups: themed modal surface + accent border + film grain.
             var sigContent = new Grid();
             sigContent.Children.Add(new Border
@@ -566,7 +655,7 @@ namespace StealthPDF
         {
             var win = new Window
             {
-                Title = "Create Signature",
+                Title = Loc("Str_Sig_Create"),
                 Width = 460,
                 SizeToContent = SizeToContent.Height   // size to content so there's no empty padding below
             };
@@ -719,7 +808,7 @@ namespace StealthPDF
             {
                 if (strokes.Count == 0)
                 {
-                    StealthDialog.Show(this, "Draw a signature first.", "StealthPDF", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    StealthDialog.Show(this, Loc("Str_Sig_DrawFirst"), "StealthPDF", MessageBoxButton.OK, MessageBoxImage.Warning);
                     return;
                 }
 
@@ -739,13 +828,12 @@ namespace StealthPDF
                     var sPts = stroke.Select(p => new SerializablePoint { X = p.X, Y = p.Y }).ToList();
                     saved.Strokes.Add(sPts);
                 }
-                _signatureStore.Add(saved);
-                PersistSignatures();
+                StoreNewSignature(saved);
 
                 // Auto-select the new signature for placement
                 _pendingSignature = saved;
                 _annotationCanvas.Cursor = Cursors.Cross;
-                SetStatus("Signature saved - click on the page to place it");
+                SetStatus(Loc("Str_Sig_ReadyPlace"));
 
                 win.Close();
             };
@@ -753,11 +841,22 @@ namespace StealthPDF
             btnPanel.Children.Add(clearBtn);
             btnPanel.Children.Add(saveBtn);
 
+            // Keep-for-next-time on the left, the buttons on the right, on one row.
+            var bottomRow = new Grid();
+            bottomRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            bottomRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            var keepBox = MakeKeepSignaturesBox();
+            keepBox.Margin = new Thickness(0, 0, 8, 0);
+            Grid.SetColumn(keepBox, 0);
+            Grid.SetColumn(btnPanel, 1);
+            bottomRow.Children.Add(keepBox);
+            bottomRow.Children.Add(btnPanel);
+
             // Pen-size selector on its own row above the buttons. A single shared row doesn't survive
             // longer translated labels (e.g. Bengali Clear/Save) - the last pen option ("Thick") clipped.
             contentArea.Children.Add(penRow);
-            btnPanel.Margin = new Thickness(12, 4, 12, 12);
-            contentArea.Children.Add(btnPanel);
+            bottomRow.Margin = new Thickness(14, 4, 12, 12);
+            contentArea.Children.Add(bottomRow);
 
             win.Content = DialogChrome.Frame(win, this, "StealthPDF - " + Loc("Str_Sig_Create"), () => win.Close(), contentArea);
             win.ShowDialog();
@@ -767,19 +866,35 @@ namespace StealthPDF
         {
             var dlg = new OpenFileDialog
             {
-                Filter = "Image files|*.png;*.jpg;*.jpeg;*.bmp;*.gif|All files|*.*",
-                Title = "Import Signature Image"
+                Filter = Loc("Str_Sig_ImportFilter"),
+                Title = Loc("Str_Sig_ImportTitle")
             };
             if (dlg.ShowDialog(this) != true) return;
 
             try
             {
-                var bmp = new System.Windows.Media.Imaging.BitmapImage(new Uri(dlg.FileName));
+                // Load fully into memory (so the file isn't left locked) and cap the size: a phone
+                // photo of a signature doesn't need 4000 pixels, and a huge one bloats signatures.json.
+                var bmp = new System.Windows.Media.Imaging.BitmapImage();
+                bmp.BeginInit();
+                bmp.CacheOption = System.Windows.Media.Imaging.BitmapCacheOption.OnLoad;
+                bmp.CreateOptions = System.Windows.Media.Imaging.BitmapCreateOptions.IgnoreColorProfile;
+                bmp.UriSource = new Uri(dlg.FileName);
+                bmp.EndInit();
+                System.Windows.Media.Imaging.BitmapSource src = bmp;
+                const int MaxSide = 1200;
+                int longSide = Math.Max(bmp.PixelWidth, bmp.PixelHeight);
+                if (longSide > MaxSide)
+                {
+                    double f = (double)MaxSide / longSide;
+                    src = new System.Windows.Media.Imaging.TransformedBitmap(bmp, new ScaleTransform(f, f));
+                }
+                src.Freeze();
                 byte[] pngBytes;
                 using (var ms = new System.IO.MemoryStream())
                 {
                     var encoder = new System.Windows.Media.Imaging.PngBitmapEncoder();
-                    encoder.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(bmp));
+                    encoder.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(src));
                     encoder.Save(ms);
                     pngBytes = ms.ToArray();
                 }
@@ -788,20 +903,19 @@ namespace StealthPDF
                 {
                     Kind = kind,
                     Name = System.IO.Path.GetFileNameWithoutExtension(dlg.FileName),
-                    CanvasWidth = bmp.PixelWidth,
-                    CanvasHeight = bmp.PixelHeight,
+                    CanvasWidth = src.PixelWidth,
+                    CanvasHeight = src.PixelHeight,
                     ImageData = Convert.ToBase64String(pngBytes)
                 };
-                _signatureStore.Add(saved);
-                PersistSignatures();
+                StoreNewSignature(saved);
 
                 _pendingSignature = saved;
                 _annotationCanvas.Cursor = Cursors.Cross;
-                SetStatus("Image loaded - click on the page to place it");
+                SetStatus(Loc("Str_Sig_ReadyPlace"));
             }
             catch (Exception ex)
             {
-                StealthDialog.Show(this, $"Failed to import image:\n{ex.Message}", "StealthPDF",
+                StealthDialog.Show(this, string.Format(Loc("Str_Sig_ImportFailed"), ex.Message), "StealthPDF",
                     MessageBoxButton.OK, MessageBoxImage.Error);
             }
         }
