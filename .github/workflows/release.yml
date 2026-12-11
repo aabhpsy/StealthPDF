@@ -64,11 +64,16 @@ jobs:
       - name: Resolve version
         id: ver
         shell: pwsh
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_VERSION: ${{ github.event.inputs.version }}
+          REF_NAME: ${{ github.ref_name }}
         run: |
-          if ("${{ github.event_name }}" -eq "workflow_dispatch") {
-            $v = "${{ github.event.inputs.version }}"
+          # Inputs come in through env, not pasted into the script, so a crafted value can't run code.
+          if ($env:EVENT_NAME -eq "workflow_dispatch") {
+            $v = $env:INPUT_VERSION
           } else {
-            $v = "${{ github.ref_name }}" -replace '^v', ''
+            $v = $env:REF_NAME -replace '^v', ''
           }
           if ($v -notmatch '^\d+\.\d+\.\d+$') { throw "Version '$v' is not X.Y.Z" }
           "version=$v" | Out-File $env:GITHUB_OUTPUT -Append

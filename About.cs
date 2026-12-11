@@ -210,7 +210,11 @@ namespace StealthPDF
             var releasePage = $"https://github.com/aabhpsy/StealthPDF/releases/tag/{tag}";
             var curExe = Process.GetCurrentProcess().MainModule!.FileName;
             var appDir = System.IO.Path.GetDirectoryName(curExe) ?? "";
-            bool installed = File.Exists(System.IO.Path.Combine(appDir, "unins000.exe"));
+            // Installed by the setup (has an uninstaller) or by the app's own "Install StealthPDF" into the same
+            // folder the setup uses; either way the setup can upgrade it in place.
+            bool installed = File.Exists(System.IO.Path.Combine(appDir, "unins000.exe")) ||
+                string.Equals(System.IO.Path.GetFullPath(appDir).TrimEnd('\\'), System.IO.Path.GetFullPath(App.InstallDir).TrimEnd('\\'),
+                              StringComparison.OrdinalIgnoreCase);
 
             if (!installed)
             {

@@ -25,6 +25,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this
 - **Support the project**: README section, website button and an About-dialog link. The link is a placeholder (`REPLACE_DONATE_URL` on the site, `ProjectLinks.Donate` in the app, hidden while empty) until a real donation page is set.
 - Tests for the compression engine and the font fallback.
 - Tests that burn page numbers, a watermark and a certification block into a PDF and read them back, and a test that signs a PDF with a throwaway .pfx and checks the signature against the signed bytes. The stamp drawing code moved into `Services/Stamping/StampPdfRenderer.cs` so the tests can reach it.
+- **Update fix:** copies installed with the app's own "Install StealthPDF" button now get the one-click update again instead of being treated as portable.
+- **Safer compressed save:** replacing an existing file now uses an atomic replace, so a failed save can't lose the old file.
+- **Certification stamp dates** pick a font that can show them (month names in Nepali or Japanese, or a date typed in Devanagari).
+- **Upgrades remove the old 55 MB PdfHelper folder** (installer and self-install).
+- **Release workflows** take dispatch inputs through environment variables and check the tag format.
 - **Real StealthPDF screenshots** on the project page and in the README (light and dark), taken by the new Screenshots workflow. The 14 old KillerPDF screenshots (9.6 MB) are gone.
 - **Screenshots workflow** (`screenshots.yml`, run by hand from the Actions tab): builds the app on Windows, opens a sample PDF in the light and dark themes, saves window screenshots as an artifact, and fails if the app does not start or exits while a file is open.
 

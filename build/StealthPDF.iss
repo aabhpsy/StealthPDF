@@ -59,6 +59,10 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 [Tasks]
 Name: "desktopicon"; Description: "Create a &desktop shortcut"; GroupDescription: "Shortcuts:"; Flags: unchecked
 
+[InstallDelete]
+; Versions before 2.0 shipped a ~55 MB Python helper for compression; remove it on upgrade.
+Type: filesandordirs; Name: "{app}\PdfHelper"
+
 [Files]
 Source: "{#SourceDir}\{#AppExe}";        DestDir: "{app}"; Flags: ignoreversion
 Source: "{#SourceDir}\*.config";         DestDir: "{app}"; Flags: ignoreversion skipifsourcedoesntexist

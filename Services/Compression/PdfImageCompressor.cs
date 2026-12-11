@@ -112,8 +112,10 @@ namespace StealthPDF.Services.Compression
                 }
                 else
                 {
-                    if (File.Exists(destPath)) File.Delete(destPath);
-                    File.Move(temp, destPath);
+                    // Replace keeps the old destination until the new file is in place, so a failed
+                    // move can never leave the user with neither file.
+                    if (File.Exists(destPath)) File.Replace(temp, destPath, null);
+                    else File.Move(temp, destPath);
                 }
             }
             finally

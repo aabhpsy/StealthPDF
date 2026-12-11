@@ -122,9 +122,8 @@ namespace StealthPDF
         private void SetOcrHighQuality(bool on) => App.SetSetting("OcrHighQuality", on ? "1" : "0");
 
         // Download URL for a language's traineddata, honoring the HQ preference.
-        // Standard tier uses tessdata_fast: the same integer LSTM model as the full "tessdata" repo but without
-        // the unused legacy-engine data, so it is ~4MB instead of ~22MB with identical LSTM accuracy. HQ uses
-        // tessdata_best (float LSTM): larger (~14MB) but the most accurate.
+        // Standard tier uses tessdata_fast: smaller, faster integer LSTM networks (a few MB each), a little
+        // less accurate than the others. HQ uses tessdata_best (float LSTM): larger (~14MB) but the most accurate.
         private string LanguageDataUrl(string code) => OcrHighQuality
             ? $"https://raw.githubusercontent.com/tesseract-ocr/tessdata_best/main/{code}.traineddata"
             : $"https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/main/{code}.traineddata";

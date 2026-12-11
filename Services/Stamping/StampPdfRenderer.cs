@@ -98,7 +98,9 @@ namespace StealthPDF
             // as missing-glyph boxes whenever the label and the name were in different scripts.
             var labelFont = new XFont(StealthPDF.Services.Fonts.TextFontFallback.ForText("Segoe UI", spec.CertLabel), basePt, XFontStyle.Bold);
             var nameFont  = new XFont(StealthPDF.Services.Fonts.TextFontFallback.ForText("Segoe UI", spec.CertName), basePt * 1.05, XFontStyle.Regular);
-            var dateFont  = new XFont("Segoe UI", basePt * 0.9, XFontStyle.Regular);
+            // The date can be in any script too (a culture's month names, or a date typed in Devanagari).
+            string dateSample = string.IsNullOrEmpty(spec.CertDate) ? DateTime.Now.ToString("dd-MMM-yyyy") : spec.CertDate;
+            var dateFont  = new XFont(StealthPDF.Services.Fonts.TextFontFallback.ForText("Segoe UI", dateSample), basePt * 0.9, XFontStyle.Regular);
             double pad = 7 * spec.CertScale, innerPad = 10 * spec.CertScale;
 
             double contentW = 0, contentH = 0;

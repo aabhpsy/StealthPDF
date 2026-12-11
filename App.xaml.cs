@@ -29,7 +29,7 @@ namespace StealthPDF
 
         private static readonly string AppName   = "StealthPDF";
         private static readonly string ExeName   = "StealthPDF.exe";
-        private static readonly string InstallDir = Path.Combine(
+        internal static readonly string InstallDir = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
             "Programs", AppName);
         private static readonly string InstallExe = Path.Combine(InstallDir, ExeName);
@@ -1349,6 +1349,8 @@ namespace StealthPDF
                 //     replacing it. Clear the attribute first (and again after, so the next update works).
                 // (2) The installed copy is running, so it's locked. Catch that and say so plainly.
                 Directory.CreateDirectory(InstallDir);
+                // Versions before 2.0 shipped a ~55 MB Python helper for compression; it is no longer used.
+                try { var oldHelper = Path.Combine(InstallDir, "PdfHelper"); if (Directory.Exists(oldHelper)) Directory.Delete(oldHelper, true); } catch { }
                 if (File.Exists(InstallExe))
                 {
                     try { File.SetAttributes(InstallExe, FileAttributes.Normal); } catch { }

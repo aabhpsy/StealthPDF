@@ -151,7 +151,7 @@
 
   <!-- OCR bundled language data: English (eng, 4.1 MB) and Nepali (nep, 1.0 MB), both the standard
        tessdata_fast models (Apache-2.0). They used to be tessdata_best (27.8 MB together); the fast
-       models are the same LSTM networks in integer form and keep the EXE small. They self-extract to
+       models are smaller, faster integer networks (slightly less accurate) and keep the EXE small. They self-extract to
        the tessdata folder on first OCR (OcrNativeBootstrap.EnsureLanguageData), so OCR works fully
        offline for English + Nepali with no download. Other languages, and the high quality models,
        download on demand. The LogicalName prefix MUST match TessDataPrefix in OcrNativeBootstrap.cs. -->

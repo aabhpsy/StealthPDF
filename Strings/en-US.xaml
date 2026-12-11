@@ -577,7 +577,7 @@ You can uninstall via Add/Remove Programs at any time.</sys:String>
     <sys:String x:Key="Str_Scan_Cancelled">Scan cancelled</sys:String>
     <sys:String x:Key="Str_Scan_ScannedPdf">Scanned.pdf</sys:String>
     <sys:String x:Key="Str_Scan_Done">Scanned {0} page(s) into a new PDF</sys:String>
-    <sys:String x:Key="Str_Scan_NoneFound">No WIA scanner was found. Connect or install a WIA scanner, or pick &quot;Choose at scan time...&quot; to use the Windows scanner dialog. (Note: TWAIN-only scanners are not supported.)</sys:String>
+    <sys:String x:Key="Str_Scan_NoneFound">No scanner was found. Connect or install your scanner (WIA or TWAIN), or pick &quot;Choose at scan time...&quot; to use the Windows scanner dialog.</sys:String>
     <sys:String x:Key="Str_Scan_PickAtScanTime">Choose at scan time...</sys:String>
     <sys:String x:Key="Str_Scan_Failed">Scan failed:</sys:String>
 
