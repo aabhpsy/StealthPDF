@@ -69,7 +69,7 @@ namespace StealthPDF
             if (!CheckPdfiumIntegrity()) { Shutdown(2); return; }
 
             // Handle uninstall flag (called by Add/Remove Programs)
-            if (e.Args.Length > 0 &&
+            if (!IsPackaged && e.Args.Length > 0 &&
                 string.Equals(e.Args[0], "/uninstall", StringComparison.OrdinalIgnoreCase))
             {
                 Uninstall();
@@ -535,10 +535,34 @@ namespace StealthPDF
         // ============================================================
 
         /// <summary>
+        /// True when running from an MSIX package, i.e. the Microsoft Store build. The Store installs,
+        /// updates and registers the .pdf file type for packaged apps, so the app's own installer,
+        /// portable badge and update check stay out of the way there. Same EXE in every download.
+        /// </summary>
+        internal static bool IsPackaged => _isPackaged.Value;
+
+        private static readonly Lazy<bool> _isPackaged = new(() =>
+        {
+            try
+            {
+                int length = 0;
+                // Unpackaged processes get APPMODEL_ERROR_NO_PACKAGE; packaged ones ask for a buffer.
+                return GetCurrentPackageFullName(ref length, null) != AppModelErrorNoPackage;
+            }
+            catch { return false; }   // API missing (pre-Windows 8): never packaged
+        });
+
+        private const int AppModelErrorNoPackage = 15700;
+
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
+        private static extern int GetCurrentPackageFullName(ref int packageFullNameLength, StringBuilder? packageFullName);
+
+        /// <summary>
         /// True when running from outside the installed location (i.e. portable mode).
         /// </summary>
         internal static bool IsPortable()
         {
+            if (IsPackaged) return false;   // the Store installed it
             string currentExe = Process.GetCurrentProcess().MainModule!.FileName;
             return !string.Equals(currentExe, InstallExe, StringComparison.OrdinalIgnoreCase);
         }
@@ -550,6 +574,7 @@ namespace StealthPDF
         /// </summary>
         internal static void InstallAndRelaunch(string? fileToOpen, bool wantDesktop)
         {
+            if (IsPackaged) return;   // the Store owns installing, updating and file types
             DoInstall(wantDesktop);
 
             if (!IsDefaultPdfHandler())

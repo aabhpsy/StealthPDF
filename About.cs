@@ -107,7 +107,9 @@ namespace StealthPDF
             // Update check: hidden until/unless a newer release is confirmed online
             AboutUpdateButton.Visibility = Visibility.Collapsed;
             FadeOverlayIn(AboutOverlay);
-            CheckForUpdateAsync(System.Reflection.Assembly.GetExecutingAssembly().GetName().Version);
+            // The Store keeps its copy up to date by itself, so only downloaded copies check GitHub.
+            if (!App.IsPackaged)
+                CheckForUpdateAsync(System.Reflection.Assembly.GetExecutingAssembly().GetName().Version);
 
             // Compute SHA256 off the UI thread
             System.Threading.Tasks.Task.Run(() =>
@@ -198,7 +200,7 @@ namespace StealthPDF
         private async void DoSelfUpdateAsync()
         {
             var tag = _updateTag;
-            if (string.IsNullOrEmpty(tag)) return;
+            if (string.IsNullOrEmpty(tag) || App.IsPackaged) return;
 
             if (_isDirty)
             {

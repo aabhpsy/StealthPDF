@@ -206,6 +206,41 @@ jobs:
           wait-for-completion: true
           output-artifact-directory: dist/
 
+      # ── Microsoft Store package ──────────────────────────────────────────────────────────
+      # Built from the same (signed, when signing is configured) app files. It is NOT attached to
+      # the GitHub release: an MSIX only installs once the Store has signed it. Download it from
+      # this run's artifacts and upload it in Partner Center (docs/microsoft-store.md).
+      # The identity comes from repository variables copied from Partner Center; without them the
+      # package still builds, as a check, but the Store won't accept it.
+      - name: Build Microsoft Store package (MSIX)
+        shell: pwsh
+        env:
+          VERSION: ${{ steps.ver.outputs.version }}
+          MSIX_IDENTITY_NAME: ${{ vars.MSIX_IDENTITY_NAME }}
+          MSIX_PUBLISHER: ${{ vars.MSIX_PUBLISHER }}
+          MSIX_PUBLISHER_DISPLAY_NAME: ${{ vars.MSIX_PUBLISHER_DISPLAY_NAME }}
+        run: |
+          $p = @{
+            Version   = $env:VERSION
+            SourceDir = "bin\Release\net48\publish"
+            OutFile   = "store\StealthPDF-$($env:VERSION).msix"
+          }
+          if ($env:MSIX_IDENTITY_NAME -and $env:MSIX_PUBLISHER -and $env:MSIX_PUBLISHER_DISPLAY_NAME) {
+            $p.IdentityName = $env:MSIX_IDENTITY_NAME
+            $p.Publisher = $env:MSIX_PUBLISHER
+            $p.PublisherDisplayName = $env:MSIX_PUBLISHER_DISPLAY_NAME
+          } else {
+            Write-Warning "MSIX_* repository variables not set: building a preview package Partner Center will not accept."
+          }
+          .\build\make-msix.ps1 @p
+
+      - name: Upload Microsoft Store package
+        uses: actions/upload-artifact@v4
+        with:
+          name: StealthPDF-Store-${{ steps.ver.outputs.version }}
+          path: store/*.msix
+          if-no-files-found: error
+
       # ── Supporting files ──────────────────────────────────────────────────────────────
       - name: Collect source archives and notices
         shell: pwsh
