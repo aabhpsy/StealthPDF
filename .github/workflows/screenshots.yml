@@ -6,6 +6,11 @@ name: Screenshots
 
 on:
   workflow_dispatch:
+  # Temporary: also run on pushes to this branch so the screenshots can be taken before the
+  # workflow exists on main (workflow_dispatch only offers workflows that are on main).
+  # Remove before merging.
+  push:
+    branches: [ slim-windows-build ]
 
 permissions:
   contents: read
