@@ -81,9 +81,10 @@ namespace StealthPDF.Services.Compression
                 if (packed.Length >= raw.Length) continue;
                 // An unfiltered stream with /DecodeParms is malformed; the parameters can't apply to
                 // a filter they weren't written for, so they go.
+                // Filter first, then data: if anything throws in between, the stream still decodes.
                 d.Elements.Remove("/DecodeParms");
-                d.Stream.Value = packed;
                 d.Elements.SetName("/Filter", "/FlateDecode");
+                d.Stream.Value = packed;
                 d.Elements.SetInteger("/Length", packed.Length);
                 count++;
             }
@@ -122,6 +123,10 @@ namespace StealthPDF.Services.Compression
             {
                 case null: return "null";
                 case PdfReference r:
+                    // Optional content groups have identity: two layers that are both called
+                    // "Layer 1" are still two layers, so they never compare by content.
+                    if (r.Value is PdfDictionary od && od.Elements["/Type"] is PdfName ot && (ot.Value == "/OCG" || ot.Value == "/OCMD"))
+                        return r.ObjectNumber + " " + r.GenerationNumber + " R";
                     if (depth < 4 && r.Value is PdfArray ra) return Describe(ra, depth + 1);
                     if (depth < 4 && r.Value is PdfDictionary rd && rd.Stream == null) return Describe(rd, depth + 1);
                     return r.ObjectNumber + " " + r.GenerationNumber + " R";
@@ -165,8 +170,9 @@ namespace StealthPDF.Services.Compression
             return merged.Count;
         }
 
-        private static void Repoint(PdfItem? item, Dictionary<PdfReference, PdfReference> map, HashSet<PdfItem> visited)
+        private static void Repoint(PdfItem? item, Dictionary<PdfReference, PdfReference> map, HashSet<PdfItem> visited, int depth = 0)
         {
+            if (depth > 200) return;   // absurdly nested direct objects; leave them as they are
             switch (item)
             {
                 case PdfDictionary dict:
@@ -175,7 +181,7 @@ namespace StealthPDF.Services.Compression
                     {
                         var v = dict.Elements[key];
                         if (v is PdfReference r) { if (map.TryGetValue(r, out var to)) dict.Elements[key] = to; }
-                        else Repoint(v, map, visited);
+                        else Repoint(v, map, visited, depth + 1);
                     }
                     break;
                 case PdfArray arr:
@@ -184,7 +190,7 @@ namespace StealthPDF.Services.Compression
                     {
                         var v = arr.Elements[i];
                         if (v is PdfReference r) { if (map.TryGetValue(r, out var to)) arr.Elements[i] = to; }
-                        else Repoint(v, map, visited);
+                        else Repoint(v, map, visited, depth + 1);
                     }
                     break;
             }

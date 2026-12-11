@@ -111,6 +111,9 @@ namespace StealthPDF.Services.Compression
         public PdfImageCompressor(IJpegCodec codec) => _codec = codec;
 
         /// <summary>Looks at a file without changing it.</summary>
+        /// <summary>Images larger than this (100 megapixels) are left alone rather than decoded.</summary>
+        internal const long MaxPixels = 100_000_000;
+
         public CompressAnalysis Analyze(string path, CompressOptions options, CancellationToken ct = default)
         {
             int targetDpi = Math.Max(36, options.TargetDpi);
@@ -152,14 +155,14 @@ namespace StealthPDF.Services.Compression
 
         /// <summary>
         /// Starts at <paramref name="ladder"/>[<paramref name="start"/>] and, while the result is not
-        /// at least <paramref name="minGainPercent"/> % smaller than the input, tries the next stronger
-        /// level. Keeps the first result that clears the bar, else the smallest result that is still
+        /// smaller than the input (by more than <paramref name="minGainPercent"/> %, default 0), tries
+        /// the next stronger level, so the level the user picked is used whenever it helps at all. Keeps the first result that clears the bar, else the smallest result that is still
         /// smaller than the input, else a copy of the input.
         /// </summary>
         /// <param name="copyWhenNotSmaller">When nothing shrinks: true writes a copy of the input to
         /// <paramref name="destPath"/>; false leaves <paramref name="destPath"/> untouched.</param>
         public CompressResult CompressSmallest(string sourcePath, string destPath, IReadOnlyList<CompressOptions> ladder,
-            int start, double minGainPercent = 1.0, CancellationToken ct = default, Action<int, int>? progress = null,
+            int start, double minGainPercent = 0, CancellationToken ct = default, Action<int, int>? progress = null,
             bool copyWhenNotSmaller = true)
         {
             if (ladder.Count == 0) throw new ArgumentException("No compression levels.", nameof(ladder));
@@ -202,8 +205,18 @@ namespace StealthPDF.Services.Compression
 
                 // Replace keeps the old destination until the new file is in place, so a failed move
                 // can never leave the user with neither file.
-                if (File.Exists(destPath)) File.Replace(bestTemp, destPath, null);
-                else File.Move(bestTemp, destPath);
+                if (!File.Exists(destPath)) File.Move(bestTemp, destPath);
+                else
+                {
+                    try { File.Replace(bestTemp, destPath, null); }
+                    catch (Exception ex) when (ex is IOException || ex is PlatformNotSupportedException || ex is UnauthorizedAccessException)
+                    {
+                        // Some network shares don't support Replace. Copy over instead; the temp file
+                        // stays until the copy has finished, so the result is never half there.
+                        File.Copy(bestTemp, destPath, overwrite: true);
+                        TryDelete(bestTemp);
+                    }
+                }
                 bestTemp = null;
                 best.BytesAfter = new FileInfo(destPath).Length;
                 return best;
@@ -345,6 +358,7 @@ namespace StealthPDF.Services.Compression
 
             int w = e.GetInteger("/Width"), h = e.GetInteger("/Height");
             if (w <= 0 || h <= 0) return null;
+            if ((long)w * h > PdfImageCompressor.MaxPixels) return null;                      // too big to decode safely; left as is
 
             string? filter = SingleFilter(image);
             if (filter == null) return null;                                // chained or unknown filters

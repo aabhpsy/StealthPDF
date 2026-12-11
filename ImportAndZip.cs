@@ -337,22 +337,34 @@ namespace StealthPDF
 
         // ----- Zip copy, used by the Compress dialog's "Also save a .zip copy" ---------------
 
-        // Writes sourcePdf into a new zip at zipPath under entryName. Returns false (after telling
-        // the user) when it couldn't.
-        private bool ZipNextTo(string sourcePdf, string zipPath, string entryName)
+        // Writes sourcePdf into a zip next to it, off the UI thread. An existing zip is never
+        // overwritten: "name.zip" becomes "name (2).zip" and so on. The zip is built under a temp
+        // name and renamed at the end, so a failure leaves no half-written file. Returns the path
+        // written, or null (after telling the user) when it couldn't.
+        private async Task<string?> ZipNextToAsync(string sourcePdf, string zipPath, string entryName)
         {
+            string dir = Path.GetDirectoryName(Path.GetFullPath(zipPath)) ?? ".";
+            string stem = Path.GetFileNameWithoutExtension(zipPath);
+            string target = zipPath;
+            for (int n = 2; File.Exists(target) && n < 1000; n++)
+                target = Path.Combine(dir, $"{stem} ({n}).zip");
+            string temp = Path.Combine(dir, "." + Path.GetFileName(target) + "." + Guid.NewGuid().ToString("N").Substring(0, 8) + ".tmp");
             try
             {
-                if (File.Exists(zipPath)) File.Delete(zipPath);
-                using (var zip = ZipFile.Open(zipPath, ZipArchiveMode.Create))
-                    zip.CreateEntryFromFile(sourcePdf, entryName, CompressionLevel.Optimal);
-                return true;
+                await Task.Run(() =>
+                {
+                    using (var zip = ZipFile.Open(temp, ZipArchiveMode.Create))
+                        zip.CreateEntryFromFile(sourcePdf, entryName, CompressionLevel.Optimal);
+                    File.Move(temp, target);
+                });
+                return target;
             }
             catch (Exception ex)
             {
+                try { if (File.Exists(temp)) File.Delete(temp); } catch { }
                 StealthDialog.Show(this, Loc("Str_Err_ZipFailed") + "\n" + ex.Message,
                     "StealthPDF", MessageBoxButton.OK, MessageBoxImage.Error);
-                return false;
+                return null;
             }
         }
 

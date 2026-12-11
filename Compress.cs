@@ -121,7 +121,8 @@ namespace StealthPDF
                 int dpi = useCustom.IsChecked == true ? (int)dpiSlider.Value : ladder[Math.Max(0, level)].TargetDpi;
                 checkText.Text = DescribeAnalysis(analysis, dpi, grayscaleBox.IsChecked == true);
             }
-            foreach (var r in radios) r.Checked += (_, _) => { useCustom.IsChecked = false; ShowCheck(); };
+            // Click, not Checked, so clicking the level that is already picked also leaves Custom settings.
+            foreach (var r in radios) r.Click += (_, _) => { useCustom.IsChecked = false; ShowCheck(); };
             grayscaleBox.Checked += (_, _) => ShowCheck();
             grayscaleBox.Unchecked += (_, _) => ShowCheck();
             useCustom.Checked += (_, _) => ShowCheck();
@@ -149,7 +150,8 @@ namespace StealthPDF
                 {
                     // Custom settings first; if they don't shrink the file, the stronger presets follow.
                     var mine = new CompressOptions { TargetDpi = (int)dpiSlider.Value, JpegQuality = (int)qualitySlider.Value, Grayscale = grayscale };
-                    ladder = new[] { mine }.Concat(ladder.Where(o => o.TargetDpi < mine.TargetDpi || o.JpegQuality < mine.JpegQuality)).ToList();
+                    ladder = new[] { mine }.Concat(ladder.Where(o => o.TargetDpi <= mine.TargetDpi && o.JpegQuality <= mine.JpegQuality
+                                                                  && (o.TargetDpi < mine.TargetDpi || o.JpegQuality < mine.JpegQuality))).ToList();
                     start = 0;
                 }
                 var names = ladder.Select((o, i) => useCustom.IsChecked == true && i == 0 ? Loc("Str_Compress_Custom") : NameForLevel(o, grayscale, ladderNames)).ToList();
@@ -207,12 +209,13 @@ namespace StealthPDF
             // Writing over the open document's own backing file can't work (PdfSharp holds it open,
             // and in the fast path the compressor would be reading and writing the same path). Say so
             // up front instead of failing with a helper error later.
-            if (!string.IsNullOrEmpty(_currentFile) &&
-                string.Equals(Path.GetFullPath(outputPath), Path.GetFullPath(_currentFile),
-                              StringComparison.OrdinalIgnoreCase))
+            // The original on disk is protected too: after opening a password-protected or repaired
+            // file, writing over it would quietly replace it with the unlocked copy.
+            bool IsSame(string? other) => !string.IsNullOrEmpty(other) &&
+                string.Equals(Path.GetFullPath(outputPath), Path.GetFullPath(other), StringComparison.OrdinalIgnoreCase);
+            if (IsSame(_currentFile) || IsSame(_originalFile))
             {
-                StealthDialog.Show(this,
-                    "Pick a different file name - the compressed copy can't replace the document that is currently open.",
+                StealthDialog.Show(this, Loc("Str_Compress_PickOtherName"),
                     "StealthPDF", MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
@@ -259,19 +262,35 @@ namespace StealthPDF
 
                 if (ct.IsCancellationRequested || result is null) { SetStatus(Loc("Str_Compress_Cancelled")); return; }
 
+                // "Never bigger" is measured against the file the user has, when what's on screen is
+                // that file. A snapshot of an unchanged document can come out larger than the original
+                // (for example after unlocking or repairing it), so it isn't the fair comparison.
+                bool unchanged = !_isDirty && !_annotations.Values.Any(list => list.Count > 0);
+                long baseline = beforeBytes;
+                if (unchanged && !string.IsNullOrEmpty(_originalFile) && File.Exists(_originalFile))
+                    baseline = Math.Min(baseline, new FileInfo(_originalFile!).Length);
+                if (!result.KeptOriginal && result.BytesAfter >= baseline)
+                {
+                    try { File.Delete(outputPath); } catch { }
+                    result.KeptOriginal = true;
+                }
+
+                string zipFor = Path.GetFileName(outputPath);
                 if (result.KeptOriginal)
                 {
-                    // Nothing we tried made it smaller, so no new file was written.
-                    SetStatus(Loc("Str_Compress_NotSmaller_Status"));
-                    StealthDialog.Show(this, Loc("Str_Compress_NotSmaller"), Loc("Str_Compress_Title"),
-                        MessageBoxButton.OK, MessageBoxImage.Information);
-                    // The zip can still help on its own: some sites only take .zip uploads.
+                    // Nothing we tried made it smaller, so no new PDF was written. The zip can still
+                    // help on its own (some sites only take .zip), so it holds the file as it is.
+                    string notSmaller = Loc("Str_Compress_NotSmaller");
                     if (alsoZip)
                     {
-                        string zipPath = Path.ChangeExtension(outputPath, ".zip");
-                        if (ZipNextTo(compressSrc, zipPath, Path.GetFileName(outputPath)))
-                            SetStatus(string.Format(Loc("Str_Compress_ZipSaved"), Path.GetFileName(zipPath)));
+                        string zipSource = unchanged && !string.IsNullOrEmpty(_originalFile) && File.Exists(_originalFile) ? _originalFile! : compressSrc;
+                        string entry = Path.GetFileName(unchanged && !string.IsNullOrEmpty(_originalFile) ? _originalFile! : (_currentFile ?? outputPath));
+                        string? zipPath = await ZipNextToAsync(zipSource, Path.ChangeExtension(outputPath, ".zip"), entry);
+                        if (zipPath != null) notSmaller += " " + string.Format(Loc("Str_Compress_ZipOfOriginal"), Path.GetFileName(zipPath));
                     }
+                    SetStatus(Loc("Str_Compress_NotSmaller_Status"));
+                    StealthDialog.Show(this, notSmaller, Loc("Str_Compress_Title"),
+                        MessageBoxButton.OK, MessageBoxImage.Information);
                     return;
                 }
 
@@ -282,8 +301,8 @@ namespace StealthPDF
                     msg += " " + string.Format(Loc("Str_Compress_Escalated"), levelNames[start], levelNames[result.LevelUsed]);
                 if (alsoZip)
                 {
-                    string zipPath = Path.ChangeExtension(outputPath, ".zip");
-                    if (ZipNextTo(outputPath, zipPath, Path.GetFileName(outputPath))) msg += " " + string.Format(Loc("Str_Compress_ZipSaved"), Path.GetFileName(zipPath));
+                    string? zipPath = await ZipNextToAsync(outputPath, Path.ChangeExtension(outputPath, ".zip"), zipFor);
+                    if (zipPath != null) msg += " " + string.Format(Loc("Str_Compress_ZipSaved"), Path.GetFileName(zipPath));
                 }
                 SetStatus(msg);
             }
