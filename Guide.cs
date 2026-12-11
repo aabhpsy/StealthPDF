@@ -119,10 +119,10 @@ namespace StealthPDF
             DockPanel.SetDock(intro, Dock.Top);
             left.Children.Add(intro);
 
-            if (_showShortcuts is { } showShortcuts)
+            if (_showShortcuts is { } openShortcuts)
             {
                 var leftFooter = new StackPanel { Margin = new Thickness(16, 8, 12, 14) };
-                leftFooter.Children.Add(UiKit.LinkLabel(S("Str_Guide_Shortcuts"), () => { Close(); showShortcuts(); }));
+                leftFooter.Children.Add(UiKit.LinkLabel(S("Str_Guide_Shortcuts"), () => { Close(); openShortcuts(); }));
                 DockPanel.SetDock(leftFooter, Dock.Bottom);
                 left.Children.Add(leftFooter);
             }
