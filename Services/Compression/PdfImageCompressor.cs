@@ -20,6 +20,26 @@ namespace StealthPDF.Services.Compression
 
         /// <summary>Also turn colour images grey (they shrink by roughly two thirds).</summary>
         public bool Grayscale { get; set; }
+
+        /// <summary>Drop page thumbnails and private editor data that no viewer draws.</summary>
+        public bool DropExtras { get; set; } = true;
+
+        public CompressOptions Clone() => (CompressOptions)MemberwiseClone();
+    }
+
+    /// <summary>The named levels the Compress dialog offers, weakest first.</summary>
+    internal static class CompressPresets
+    {
+        public const int Light = 0, Balanced = 1, Strong = 2, Maximum = 3;
+
+        /// <summary>Weakest to strongest. Escalation walks up this list.</summary>
+        public static IReadOnlyList<CompressOptions> Ladder(bool grayscale) => new[]
+        {
+            new CompressOptions { TargetDpi = 200, JpegQuality = 80, Grayscale = grayscale },
+            new CompressOptions { TargetDpi = 150, JpegQuality = 70, Grayscale = grayscale },
+            new CompressOptions { TargetDpi = 110, JpegQuality = 55, Grayscale = grayscale },
+            new CompressOptions { TargetDpi = 96,  JpegQuality = 40, Grayscale = grayscale },
+        };
     }
 
     /// <summary>What a run did, for the status bar and the tests.</summary>
@@ -30,20 +50,59 @@ namespace StealthPDF.Services.Compression
         public int ImagesFound { get; set; }
         public int ImagesReplaced { get; set; }
         public int ImagesSkipped { get; set; }
+        public int StreamsDeflated { get; set; }
+        public int DuplicatesMerged { get; set; }
+        public int ExtrasRemoved { get; set; }
+
+        /// <summary>Nothing we tried made the file smaller, so the output is a copy of the input.</summary>
+        public bool KeptOriginal { get; set; }
+
+        /// <summary>For <see cref="PdfImageCompressor.CompressSmallest"/>: the ladder index whose result was kept, or -1.</summary>
+        public int LevelUsed { get; set; } = -1;
+    }
+
+    /// <summary>What a file looks like before compressing, so the dialog can say "already compressed".</summary>
+    internal sealed class CompressAnalysis
+    {
+        public long Bytes { get; set; }
+        public int Pages { get; set; }
+        public int Images { get; set; }
+        /// <summary>Images we can re-encode that are painted above the target resolution.</summary>
+        public int ImagesAboveTarget { get; set; }
+        /// <summary>The painted resolution of every image we could re-encode, so other targets can be checked.</summary>
+        public List<double> SupportedImageDpis { get; } = new List<double>();
+        /// <summary>Colour images we could re-encode (they would shrink with grayscale on).</summary>
+        public int ColourImages { get; set; }
+
+        /// <summary>How many images would be downsampled at <paramref name="targetDpi"/>.</summary>
+        public int ImagesAbove(int targetDpi) => SupportedImageDpis.Count(d => d > targetDpi * 1.02);
+
+        /// <summary>Nothing obvious left to win at <paramref name="targetDpi"/>.</summary>
+        public bool LooksCompressedAt(int targetDpi, bool grayscale) =>
+            ImagesAbove(targetDpi) == 0 && (!grayscale || ColourImages == 0) && UncompressedStreams == 0 && DuplicateStreams == 0;
+        /// <summary>Images we leave alone by design (1-bit scans, JBIG2, CMYK and so on).</summary>
+        public int ImagesUnsupported { get; set; }
+        public int UncompressedStreams { get; set; }
+        public int DuplicateStreams { get; set; }
+
+        /// <summary>True when there is nothing obvious left to win at the chosen level.</summary>
+        public bool LooksCompressed => ImagesAboveTarget == 0 && UncompressedStreams == 0 && DuplicateStreams == 0;
     }
 
     /// <summary>
-    /// Image-level PDF compression in plain C#. It replaces the old bundled Python + PyMuPDF helper
-    /// (about 55 MB, and AGPL-licensed through MuPDF) with the same approach:
+    /// PDF compression in plain C#. It replaces the old bundled Python + PyMuPDF helper (about 55 MB,
+    /// and AGPL-licensed through MuPDF).
     ///
-    /// * only raster images change. Text, vector art, content streams and page rotation are never
-    ///   touched, so orientation and selectable text survive exactly;
-    /// * each image is judged at the highest resolution it is actually painted at (see
-    ///   <see cref="ImagePlacementScanner"/>) and only shrunk if that is above the target;
-    /// * an image is only replaced when the new JPEG is smaller than the stream it replaces, so a
-    ///   file never grows because of us;
-    /// * images we can't safely round-trip (1-bit scans, JBIG2, CCITT, JPEG 2000, CMYK, colour-key
-    ///   masks, custom /Decode arrays, 16-bit samples) are left exactly as they are.
+    /// * Raster images: each is judged at the highest resolution it is actually painted at (see
+    ///   <see cref="ImagePlacementScanner"/>) and only shrunk if that is above the target. An image is
+    ///   only replaced when the new JPEG is smaller than the stream it replaces. Images we can't safely
+    ///   round-trip (1-bit scans, JBIG2, CCITT, JPEG 2000, CMYK, colour-key masks, custom /Decode
+    ///   arrays, 16-bit samples) are left exactly as they are.
+    /// * Lossless clean-up (<see cref="StructuralOptimizer"/>): streams stored uncompressed are
+    ///   Flate-compressed, identical streams are stored once, and thumbnails are dropped.
+    /// * Text, vector art, content streams and page rotation keep their meaning exactly.
+    /// * The output is never bigger than the input: if a run doesn't shrink the file, the output is
+    ///   a plain copy and <see cref="CompressResult.KeptOriginal"/> says so.
     /// </summary>
     internal sealed class PdfImageCompressor
     {
@@ -51,19 +110,132 @@ namespace StealthPDF.Services.Compression
 
         public PdfImageCompressor(IJpegCodec codec) => _codec = codec;
 
+        /// <summary>Looks at a file without changing it.</summary>
+        /// <summary>Images larger than this (100 megapixels) are left alone rather than decoded.</summary>
+        internal const long MaxPixels = 100_000_000;
+
+        public CompressAnalysis Analyze(string path, CompressOptions options, CancellationToken ct = default)
+        {
+            int targetDpi = Math.Max(36, options.TargetDpi);
+            var a = new CompressAnalysis { Bytes = new FileInfo(path).Length };
+            using PdfDocument doc = PdfReader.Open(path, PdfDocumentOpenMode.Modify);
+            a.Pages = doc.PageCount;
+            var uses = new Dictionary<PdfDictionary, ImageUse>(ImagePlacementScanner.IdentityComparer.Instance);
+            for (int i = 0; i < doc.PageCount; i++)
+            {
+                ct.ThrowIfCancellationRequested();
+                ImagePlacementScanner.ScanPage(doc.Pages[i], uses, i);
+            }
+            a.Images = uses.Count;
+            foreach (var pair in uses)
+            {
+                ImageFormat? fmt = null;
+                try { fmt = ImageFormat.Read(pair.Key); } catch { }
+                if (fmt == null) { a.ImagesUnsupported++; continue; }
+                a.SupportedImageDpis.Add(pair.Value.MaxDpi);
+                if (fmt.Channels == 3) a.ColourImages++;
+                if (pair.Value.MaxDpi > targetDpi * 1.02 || (options.Grayscale && fmt.Channels == 3)) a.ImagesAboveTarget++;
+            }
+            (a.UncompressedStreams, a.DuplicateStreams) = StructuralOptimizer.Survey(doc);
+            return a;
+        }
+
         /// <summary>
-        /// Compresses <paramref name="sourcePath"/> into <paramref name="destPath"/>. Progress is
-        /// reported as (page, pageCount) from the calling thread. Throws
+        /// Compresses <paramref name="sourcePath"/> into <paramref name="destPath"/> at one level.
+        /// Progress is reported as (page, pageCount) from the calling thread. Throws
         /// <see cref="OperationCanceledException"/> on cancellation; the destination is then not written.
         /// </summary>
         public CompressResult Compress(string sourcePath, string destPath, CompressOptions options,
             CancellationToken ct = default, Action<int, int>? progress = null)
         {
+            var result = CompressSmallest(sourcePath, destPath, new[] { options }, 0, 0, ct, progress);
+            result.LevelUsed = result.KeptOriginal ? -1 : 0;
+            return result;
+        }
+
+        /// <summary>
+        /// Starts at <paramref name="ladder"/>[<paramref name="start"/>] and, while the result is not
+        /// smaller than the input (by more than <paramref name="minGainPercent"/> %, default 0), tries
+        /// the next stronger level, so the level the user picked is used whenever it helps at all. Keeps the first result that clears the bar, else the smallest result that is still
+        /// smaller than the input, else a copy of the input.
+        /// </summary>
+        /// <param name="copyWhenNotSmaller">When nothing shrinks: true writes a copy of the input to
+        /// <paramref name="destPath"/>; false leaves <paramref name="destPath"/> untouched.</param>
+        public CompressResult CompressSmallest(string sourcePath, string destPath, IReadOnlyList<CompressOptions> ladder,
+            int start, double minGainPercent = 0, CancellationToken ct = default, Action<int, int>? progress = null,
+            bool copyWhenNotSmaller = true)
+        {
+            if (ladder.Count == 0) throw new ArgumentException("No compression levels.", nameof(ladder));
+            start = Math.Max(0, Math.Min(ladder.Count - 1, start));
+            long before = new FileInfo(sourcePath).Length;
+            string dir = Path.GetDirectoryName(Path.GetFullPath(destPath)) ?? ".";
+
+            string? bestTemp = null;
+            CompressResult? best = null;
+            try
+            {
+                for (int level = start; level < ladder.Count; level++)
+                {
+                    ct.ThrowIfCancellationRequested();
+                    string temp = Path.Combine(dir, "." + Path.GetFileName(destPath) + "." + Guid.NewGuid().ToString("N").Substring(0, 8) + ".tmp");
+                    CompressResult r;
+                    try { r = CompressToFile(sourcePath, temp, ladder[level], ct, progress); }
+                    catch { TryDelete(temp); throw; }
+                    r.BytesBefore = before;
+                    r.LevelUsed = level;
+
+                    if (r.BytesAfter < before && (best == null || r.BytesAfter < best.BytesAfter))
+                    {
+                        if (bestTemp != null) TryDelete(bestTemp);
+                        best = r; bestTemp = temp;
+                    }
+                    else TryDelete(temp);
+
+                    if (best != null && (before - best.BytesAfter) * 100.0 >= before * minGainPercent) break;
+                }
+
+                ct.ThrowIfCancellationRequested();
+                bool sameFile = string.Equals(Path.GetFullPath(sourcePath), Path.GetFullPath(destPath), StringComparison.OrdinalIgnoreCase);
+                if (best == null || bestTemp == null)
+                {
+                    // Never hand back a bigger file. Nothing shrank, so the output is the input.
+                    if (!sameFile && copyWhenNotSmaller) File.Copy(sourcePath, destPath, overwrite: true);
+                    return new CompressResult { BytesBefore = before, BytesAfter = before, KeptOriginal = true };
+                }
+
+                // Replace keeps the old destination until the new file is in place, so a failed move
+                // can never leave the user with neither file.
+                if (!File.Exists(destPath)) File.Move(bestTemp, destPath);
+                else
+                {
+                    try { File.Replace(bestTemp, destPath, null); }
+                    catch (Exception ex) when (ex is IOException || ex is PlatformNotSupportedException || ex is UnauthorizedAccessException)
+                    {
+                        // Some network shares don't support Replace. Copy over instead; the temp file
+                        // stays until the copy has finished, so the result is never half there.
+                        File.Copy(bestTemp, destPath, overwrite: true);
+                        TryDelete(bestTemp);
+                    }
+                }
+                bestTemp = null;
+                best.BytesAfter = new FileInfo(destPath).Length;
+                return best;
+            }
+            finally
+            {
+                if (bestTemp != null) TryDelete(bestTemp);
+            }
+        }
+
+        /// <summary>One level, written to <paramref name="outPath"/> whatever its size.</summary>
+        private CompressResult CompressToFile(string sourcePath, string outPath, CompressOptions options,
+            CancellationToken ct, Action<int, int>? progress)
+        {
             int quality = Math.Max(1, Math.Min(100, options.JpegQuality));
             int targetDpi = Math.Max(36, options.TargetDpi);
-            var result = new CompressResult { BytesBefore = new FileInfo(sourcePath).Length };
+            var result = new CompressResult();
 
-            PdfDocument doc = PdfReader.Open(sourcePath, PdfDocumentOpenMode.Modify);
+            using PdfDocument doc = PdfReader.Open(sourcePath, PdfDocumentOpenMode.Modify);
             int pageCount = doc.PageCount;
 
             // Pass 1: where is every image painted, and at what resolution? No decoding here.
@@ -87,44 +259,32 @@ namespace StealthPDF.Services.Compression
                 progress?.Invoke(pair.Value.FirstPage + 1, pageCount);
             }
 
+            // Pass 3: lossless clean-up. A failure here only costs the extra savings.
+            ct.ThrowIfCancellationRequested();
+            try
+            {
+                var s = StructuralOptimizer.Run(doc, options.DropExtras);
+                result.StreamsDeflated = s.StreamsDeflated;
+                result.DuplicatesMerged = s.DuplicatesMerged;
+                result.ExtrasRemoved = s.ExtrasRemoved;
+            }
+            catch { }
+
             ct.ThrowIfCancellationRequested();
             doc.Options.CompressContentStreams = true;
             doc.Options.NoCompression = false;
             doc.Options.FlateEncodeMode = PdfFlateEncodeMode.BestCompression;
-
-            // Write to a temp file next to the destination and move it into place, so a failure
-            // or cancellation never leaves a half-written PDF behind.
-            string dir = Path.GetDirectoryName(Path.GetFullPath(destPath)) ?? ".";
-            string temp = Path.Combine(dir, "." + Path.GetFileName(destPath) + "." + Guid.NewGuid().ToString("N").Substring(0, 8) + ".tmp");
-            try
-            {
-                doc.Save(temp);
-                doc.Close();
-                // Never hand back a bigger file. If nothing shrank enough to pay for the rewrite,
-                // the output is a plain copy of the input.
-                bool keepOriginal = new FileInfo(temp).Length >= result.BytesBefore;
-                bool sameFile = string.Equals(Path.GetFullPath(sourcePath), Path.GetFullPath(destPath), StringComparison.OrdinalIgnoreCase);
-                if (keepOriginal)
-                {
-                    if (!sameFile) File.Copy(sourcePath, destPath, overwrite: true);
-                    result.ImagesSkipped += result.ImagesReplaced;
-                    result.ImagesReplaced = 0;
-                }
-                else
-                {
-                    // Replace keeps the old destination until the new file is in place, so a failed
-                    // move can never leave the user with neither file.
-                    if (File.Exists(destPath)) File.Replace(temp, destPath, null);
-                    else File.Move(temp, destPath);
-                }
-            }
-            finally
-            {
-                try { if (File.Exists(temp)) File.Delete(temp); } catch { }
-            }
-
-            result.BytesAfter = new FileInfo(destPath).Length;
+            // PDFsharp otherwise adds a page-level transparency group to every page it saves, which
+            // changes how some viewers blend the page. We draw nothing, so we don't want one.
+            doc.Options.ColorMode = PdfColorMode.Undefined;
+            doc.Save(outPath);
+            result.BytesAfter = new FileInfo(outPath).Length;
             return result;
+        }
+
+        private static void TryDelete(string path)
+        {
+            try { if (File.Exists(path)) File.Delete(path); } catch { }
         }
 
         /// <summary>Re-encodes one image if that helps. Returns true if it was replaced.</summary>
@@ -198,6 +358,7 @@ namespace StealthPDF.Services.Compression
 
             int w = e.GetInteger("/Width"), h = e.GetInteger("/Height");
             if (w <= 0 || h <= 0) return null;
+            if ((long)w * h > PdfImageCompressor.MaxPixels) return null;                      // too big to decode safely; left as is
 
             string? filter = SingleFilter(image);
             if (filter == null) return null;                                // chained or unknown filters

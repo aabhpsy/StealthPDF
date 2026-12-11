@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
@@ -335,49 +335,36 @@ namespace StealthPDF
             foreach (var d in dirs) try { Directory.Delete(d, true); } catch { }
         }
 
-        // ----- Compress the current PDF to a .zip --------------------------------------------
+        // ----- Zip copy, used by the Compress dialog's "Also save a .zip copy" ---------------
 
-        private void CompressToZip_Click(object sender, RoutedEventArgs e)
+        // Writes sourcePdf into a zip next to it, off the UI thread. An existing zip is never
+        // overwritten: "name.zip" becomes "name (2).zip" and so on. The zip is built under a temp
+        // name and renamed at the end, so a failure leaves no half-written file. Returns the path
+        // written, or null (after telling the user) when it couldn't.
+        private async Task<string?> ZipNextToAsync(string sourcePdf, string zipPath, string entryName)
         {
-            if (_doc is null) { StealthDialog.Show(this, Loc("Str_Msg_OpenFirst")); return; }
-
-            // The zip wraps the PDF on disk, so make sure what's on screen is saved first.
-            if (_isDirty || string.IsNullOrEmpty(_originalFile) || !File.Exists(_originalFile))
-            {
-                var ask = StealthDialog.Show(this, Loc("Str_Dlg_SaveBeforeZip"),
-                    "StealthPDF", MessageBoxButton.OKCancel);
-                if (ask != MessageBoxResult.OK) return;
-                SaveInPlace();
-                if (_isDirty || string.IsNullOrEmpty(_originalFile) || !File.Exists(_originalFile))
-                    return;   // save was cancelled or failed
-            }
-
-            string sourcePdf = _originalFile!;
-            var dlg = new SaveFileDialog
-            {
-                Filter   = $"{Loc("Str_Filter_Zip")}|*.zip",
-                Title    = Loc("Str_Menu_CompressZip"),
-                FileName = Path.GetFileNameWithoutExtension(sourcePdf) + ".zip"
-            };
-            var srcDir = Path.GetDirectoryName(sourcePdf);
-            if (!string.IsNullOrEmpty(srcDir) && Directory.Exists(srcDir)) dlg.InitialDirectory = srcDir;
-            if (dlg.ShowDialog(this) != true) return;
-
+            string dir = Path.GetDirectoryName(Path.GetFullPath(zipPath)) ?? ".";
+            string stem = Path.GetFileNameWithoutExtension(zipPath);
+            string target = zipPath;
+            for (int n = 2; File.Exists(target) && n < 1000; n++)
+                target = Path.Combine(dir, $"{stem} ({n}).zip");
+            string temp = Path.Combine(dir, "." + Path.GetFileName(target) + "." + Guid.NewGuid().ToString("N").Substring(0, 8) + ".tmp");
             try
             {
-                if (File.Exists(dlg.FileName)) File.Delete(dlg.FileName);
-                using (var zip = ZipFile.Open(dlg.FileName, ZipArchiveMode.Create))
-                    zip.CreateEntryFromFile(sourcePdf, Path.GetFileName(sourcePdf), CompressionLevel.Optimal);
-
-                long before = new FileInfo(sourcePdf).Length;
-                long after  = new FileInfo(dlg.FileName).Length;
-                SetStatus(string.Format(Loc("Str_Status_Zipped"),
-                    Path.GetFileName(dlg.FileName), FormatSize(after), FormatSize(before)));
+                await Task.Run(() =>
+                {
+                    using (var zip = ZipFile.Open(temp, ZipArchiveMode.Create))
+                        zip.CreateEntryFromFile(sourcePdf, entryName, CompressionLevel.Optimal);
+                    File.Move(temp, target);
+                });
+                return target;
             }
             catch (Exception ex)
             {
+                try { if (File.Exists(temp)) File.Delete(temp); } catch { }
                 StealthDialog.Show(this, Loc("Str_Err_ZipFailed") + "\n" + ex.Message,
                     "StealthPDF", MessageBoxButton.OK, MessageBoxImage.Error);
+                return null;
             }
         }
 
