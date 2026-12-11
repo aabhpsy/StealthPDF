@@ -69,6 +69,17 @@ namespace StealthPDF.Services.Compression
         public int Images { get; set; }
         /// <summary>Images we can re-encode that are painted above the target resolution.</summary>
         public int ImagesAboveTarget { get; set; }
+        /// <summary>The painted resolution of every image we could re-encode, so other targets can be checked.</summary>
+        public List<double> SupportedImageDpis { get; } = new List<double>();
+        /// <summary>Colour images we could re-encode (they would shrink with grayscale on).</summary>
+        public int ColourImages { get; set; }
+
+        /// <summary>How many images would be downsampled at <paramref name="targetDpi"/>.</summary>
+        public int ImagesAbove(int targetDpi) => SupportedImageDpis.Count(d => d > targetDpi * 1.02);
+
+        /// <summary>Nothing obvious left to win at <paramref name="targetDpi"/>.</summary>
+        public bool LooksCompressedAt(int targetDpi, bool grayscale) =>
+            ImagesAbove(targetDpi) == 0 && (!grayscale || ColourImages == 0) && UncompressedStreams == 0 && DuplicateStreams == 0;
         /// <summary>Images we leave alone by design (1-bit scans, JBIG2, CMYK and so on).</summary>
         public int ImagesUnsupported { get; set; }
         public int UncompressedStreams { get; set; }
@@ -117,8 +128,10 @@ namespace StealthPDF.Services.Compression
             {
                 ImageFormat? fmt = null;
                 try { fmt = ImageFormat.Read(pair.Key); } catch { }
-                if (fmt == null) a.ImagesUnsupported++;
-                else if (pair.Value.MaxDpi > targetDpi * 1.02 || (options.Grayscale && fmt.Channels == 3)) a.ImagesAboveTarget++;
+                if (fmt == null) { a.ImagesUnsupported++; continue; }
+                a.SupportedImageDpis.Add(pair.Value.MaxDpi);
+                if (fmt.Channels == 3) a.ColourImages++;
+                if (pair.Value.MaxDpi > targetDpi * 1.02 || (options.Grayscale && fmt.Channels == 3)) a.ImagesAboveTarget++;
             }
             (a.UncompressedStreams, a.DuplicateStreams) = StructuralOptimizer.Survey(doc);
             return a;
@@ -143,8 +156,11 @@ namespace StealthPDF.Services.Compression
         /// level. Keeps the first result that clears the bar, else the smallest result that is still
         /// smaller than the input, else a copy of the input.
         /// </summary>
+        /// <param name="copyWhenNotSmaller">When nothing shrinks: true writes a copy of the input to
+        /// <paramref name="destPath"/>; false leaves <paramref name="destPath"/> untouched.</param>
         public CompressResult CompressSmallest(string sourcePath, string destPath, IReadOnlyList<CompressOptions> ladder,
-            int start, double minGainPercent = 1.0, CancellationToken ct = default, Action<int, int>? progress = null)
+            int start, double minGainPercent = 1.0, CancellationToken ct = default, Action<int, int>? progress = null,
+            bool copyWhenNotSmaller = true)
         {
             if (ladder.Count == 0) throw new ArgumentException("No compression levels.", nameof(ladder));
             start = Math.Max(0, Math.Min(ladder.Count - 1, start));
@@ -180,7 +196,7 @@ namespace StealthPDF.Services.Compression
                 if (best == null || bestTemp == null)
                 {
                     // Never hand back a bigger file. Nothing shrank, so the output is the input.
-                    if (!sameFile) File.Copy(sourcePath, destPath, overwrite: true);
+                    if (!sameFile && copyWhenNotSmaller) File.Copy(sourcePath, destPath, overwrite: true);
                     return new CompressResult { BytesBefore = before, BytesAfter = before, KeptOriginal = true };
                 }
 

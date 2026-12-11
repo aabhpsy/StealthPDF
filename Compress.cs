@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using System.Linq;
 using System.Threading;
@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using StealthPDF.Services;
+using StealthPDF.Services.Compression;
 using Microsoft.Win32;
 
 namespace StealthPDF
@@ -21,7 +22,9 @@ namespace StealthPDF
     {
         private void Compress_Click(object sender, RoutedEventArgs e) => OpenCompressDialog();
 
-        // A small options window: JPEG quality slider, target DPI, grayscale toggle.
+        // The one place to make a PDF smaller. Four named levels, an optional black-and-white
+        // switch, and the old sliders under "Custom". Opening the dialog checks the file first and
+        // says so when it already looks compressed.
         private void OpenCompressDialog()
         {
             if (_doc is null || _currentFile is null)
@@ -31,67 +34,153 @@ namespace StealthPDF
                 return;
             }
 
+            var primary = (System.Windows.Media.Brush)FindResource("TextPrimary");
             var dlg = new Window
             {
                 Title = Loc("Str_Compress_Title"),
-                Width = 420,
+                Width = 460,
                 SizeToContent = SizeToContent.Height,
-                MaxHeight = 600,
+                MaxHeight = 720,
                 WindowStartupLocation = WindowStartupLocation.CenterOwner,
                 Owner = this,
                 ResizeMode = ResizeMode.NoResize,
                 Background = (System.Windows.Media.Brush)FindResource("BgCanvas")
             };
-
             var panel = new StackPanel { Margin = new Thickness(20, 16, 20, 16) };
 
-            panel.Children.Add(MakeLabel(Loc("Str_Compress_Quality")));
-            var qualityRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 14) };
+            // What the file looks like now, filled in once the check finishes.
+            var checkText = new TextBlock { Text = Loc("Str_Compress_Checking"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 14), Foreground = primary };
+            panel.Children.Add(checkText);
+
+            panel.Children.Add(MakeLabel(Loc("Str_Compress_Level")));
+            var ladderNames = new[] { "Light", "Balanced", "Strong", "Maximum" };
+            var radios = new RadioButton[ladderNames.Length];
+            for (int i = 0; i < ladderNames.Length; i++)
+            {
+                var title = new TextBlock { Text = Loc("Str_Compress_" + ladderNames[i]), FontWeight = FontWeights.SemiBold, Foreground = primary };
+                var hint = new TextBlock { Text = Loc("Str_Compress_" + ladderNames[i] + "_Hint"), FontSize = 11, Opacity = 0.75, TextWrapping = TextWrapping.Wrap, Foreground = primary };
+                var content = new StackPanel();
+                content.Children.Add(title);
+                content.Children.Add(hint);
+                radios[i] = new RadioButton { Content = content, GroupName = "CompressLevel", Margin = new Thickness(0, 3, 0, 3), IsChecked = i == CompressPresets.Balanced };
+                panel.Children.Add(radios[i]);
+            }
+
+            var grayscaleBox = new CheckBox { Content = Loc("Str_Compress_Grayscale"), Margin = new Thickness(0, 10, 0, 4), Foreground = primary };
+            panel.Children.Add(grayscaleBox);
+            var zipBox = new CheckBox { Content = Loc("Str_Compress_AlsoZip"), Margin = new Thickness(0, 4, 0, 10), Foreground = primary, ToolTip = Loc("Str_Compress_AlsoZip_Hint") };
+            panel.Children.Add(zipBox);
+
+            // The old sliders, for people who want exact numbers.
+            var custom = new Expander { Header = Loc("Str_Compress_Custom"), Margin = new Thickness(0, 0, 0, 12), Foreground = primary };
+            var customPanel = new StackPanel { Margin = new Thickness(4, 8, 0, 0) };
+            var useCustom = new CheckBox { Content = Loc("Str_Compress_UseCustom"), Margin = new Thickness(0, 0, 0, 10), Foreground = primary };
+            customPanel.Children.Add(useCustom);
+            customPanel.Children.Add(MakeLabel(Loc("Str_Compress_Quality")));
+            var qualityRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 12) };
             var qualitySlider = new Slider { Minimum = 10, Maximum = 100, Value = 70, Width = 240, TickFrequency = 10, TickPlacement = System.Windows.Controls.Primitives.TickPlacement.BottomRight };
-            var qualityLabel = new TextBlock { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0) };
-            qualitySlider.ValueChanged += (_, _) => qualityLabel.Text = $"{(int)qualitySlider.Value}%";
-            qualityLabel.Text = "70%";
+            var qualityLabel = new TextBlock { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0), Text = "70%" };
+            qualitySlider.ValueChanged += (_, _) => { qualityLabel.Text = $"{(int)qualitySlider.Value}%"; useCustom.IsChecked = true; };
             qualityRow.Children.Add(qualitySlider);
             qualityRow.Children.Add(qualityLabel);
-            panel.Children.Add(qualityRow);
-
-            panel.Children.Add(MakeLabel(Loc("Str_Compress_TargetDpi")));
-            var dpiRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 14) };
+            customPanel.Children.Add(qualityRow);
+            customPanel.Children.Add(MakeLabel(Loc("Str_Compress_TargetDpi")));
+            var dpiRow = new StackPanel { Orientation = Orientation.Horizontal };
             var dpiSlider = new Slider { Minimum = 72, Maximum = 300, Value = 150, Width = 240, TickFrequency = 18, TickPlacement = System.Windows.Controls.Primitives.TickPlacement.BottomRight };
-            var dpiLabel = new TextBlock { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0) };
-            dpiSlider.ValueChanged += (_, _) => dpiLabel.Text = $"{(int)dpiSlider.Value} DPI";
-            dpiLabel.Text = "150 DPI";
+            var dpiLabel = new TextBlock { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0), Text = "150 DPI" };
+            dpiSlider.ValueChanged += (_, _) => { dpiLabel.Text = $"{(int)dpiSlider.Value} DPI"; useCustom.IsChecked = true; };
             dpiRow.Children.Add(dpiSlider);
             dpiRow.Children.Add(dpiLabel);
-            panel.Children.Add(dpiRow);
+            customPanel.Children.Add(dpiRow);
+            custom.Content = customPanel;
+            panel.Children.Add(custom);
 
-            var grayscaleBox = new CheckBox { Content = Loc("Str_Compress_Grayscale"), Margin = new Thickness(0, 0, 0, 14),
-                                              Foreground = (System.Windows.Media.Brush)FindResource("TextPrimary") };
-            panel.Children.Add(grayscaleBox);
-
-            var note = new TextBlock
+            panel.Children.Add(new TextBlock
             {
                 Text = Loc("Str_Compress_Note"),
                 FontSize = 11,
-                Opacity = 0.7,
+                Opacity = 0.75,
                 Margin = new Thickness(0, 0, 0, 14),
-                TextWrapping = TextWrapping.Wrap
-            };
-            panel.Children.Add(note);
+                TextWrapping = TextWrapping.Wrap,
+                Foreground = primary
+            });
 
-            var goBtn = new Button { Content = Loc("Str_Compress_Go"), Padding = new Thickness(20, 6, 20, 6), HorizontalAlignment = HorizontalAlignment.Center };
+            var goBtn = new Button { Content = Loc("Str_Compress_Go"), Padding = new Thickness(20, 6, 20, 6), HorizontalAlignment = HorizontalAlignment.Center, IsDefault = true };
             panel.Children.Add(goBtn);
-
             dlg.Content = panel;
+
+            // Check the file in the background. Only the saved file on disk is checked; unsaved edits
+            // can't make it look more compressed than it is, so the hint stays honest.
+            CompressAnalysis? analysis = null;
+            var checkCts = new CancellationTokenSource();   // cancelled when the dialog closes
+            void ShowCheck()
+            {
+                if (analysis is null) return;
+                int level = Array.FindIndex(radios, r => r.IsChecked == true);
+                var ladder = CompressPresets.Ladder(grayscaleBox.IsChecked == true);
+                int dpi = useCustom.IsChecked == true ? (int)dpiSlider.Value : ladder[Math.Max(0, level)].TargetDpi;
+                checkText.Text = DescribeAnalysis(analysis, dpi, grayscaleBox.IsChecked == true);
+            }
+            foreach (var r in radios) r.Checked += (_, _) => { useCustom.IsChecked = false; ShowCheck(); };
+            grayscaleBox.Checked += (_, _) => ShowCheck();
+            grayscaleBox.Unchecked += (_, _) => ShowCheck();
+            useCustom.Checked += (_, _) => ShowCheck();
+            useCustom.Unchecked += (_, _) => ShowCheck();
+            dpiSlider.ValueChanged += (_, _) => ShowCheck();
+            dlg.Closed += (_, _) => checkCts.Cancel();
+
+            string checkPath = _currentFile!;
+            if (File.Exists(checkPath) && CanOpenSharedRead(checkPath))
+            {
+                Task.Run(() => PdfCompressHelper.Analyze(checkPath, 150, checkCts.Token)).ContinueWith(t =>
+                {
+                    if (t.Status == TaskStatus.RanToCompletion) { analysis = t.Result; ShowCheck(); }
+                    else checkText.Text = Loc("Str_Compress_CheckFailed");
+                }, TaskScheduler.FromCurrentSynchronizationContext());
+            }
+            else checkText.Text = Loc("Str_Compress_CheckFailed");
+
             goBtn.Click += (_, _) =>
             {
-                int quality = (int)qualitySlider.Value;
-                int targetDpi = (int)dpiSlider.Value;
                 bool grayscale = grayscaleBox.IsChecked == true;
+                var ladder = CompressPresets.Ladder(grayscale).ToList();
+                int start = Math.Max(0, Array.FindIndex(radios, r => r.IsChecked == true));
+                if (useCustom.IsChecked == true)
+                {
+                    // Custom settings first; if they don't shrink the file, the stronger presets follow.
+                    var mine = new CompressOptions { TargetDpi = (int)dpiSlider.Value, JpegQuality = (int)qualitySlider.Value, Grayscale = grayscale };
+                    ladder = new[] { mine }.Concat(ladder.Where(o => o.TargetDpi < mine.TargetDpi || o.JpegQuality < mine.JpegQuality)).ToList();
+                    start = 0;
+                }
+                var names = ladder.Select((o, i) => useCustom.IsChecked == true && i == 0 ? Loc("Str_Compress_Custom") : NameForLevel(o, grayscale, ladderNames)).ToList();
+                bool zip = zipBox.IsChecked == true;
                 dlg.Close();
-                CompressAndSave(quality, targetDpi, grayscale);
+                CompressAndSave(ladder, start, names, zip);
             };
             dlg.ShowDialog();
+        }
+
+        private string NameForLevel(CompressOptions o, bool grayscale, string[] ladderNames)
+        {
+            var presets = CompressPresets.Ladder(grayscale);
+            for (int i = 0; i < presets.Count; i++)
+                if (presets[i].TargetDpi == o.TargetDpi && presets[i].JpegQuality == o.JpegQuality)
+                    return Loc("Str_Compress_" + ladderNames[i]);
+            return Loc("Str_Compress_Custom");
+        }
+
+        // Plain words for what the check found.
+        private string DescribeAnalysis(CompressAnalysis a, int targetDpi, bool grayscale)
+        {
+            if (a.LooksCompressedAt(targetDpi, grayscale))
+                return Loc("Str_Compress_AlreadySmall");
+            var parts = new System.Collections.Generic.List<string>();
+            int shrink = Math.Max(a.ImagesAbove(targetDpi), grayscale ? a.ColourImages : 0);
+            if (shrink > 0) parts.Add(string.Format(Loc("Str_Compress_ImagesCanShrink"), shrink, a.Images));
+            if (a.UncompressedStreams > 0) parts.Add(Loc("Str_Compress_HasUncompressed"));
+            if (a.DuplicateStreams > 0) parts.Add(Loc("Str_Compress_HasDuplicates"));
+            if (a.ImagesUnsupported > 0) parts.Add(string.Format(Loc("Str_Compress_SomeLeftAlone"), a.ImagesUnsupported));
+            return string.Join(" ", parts);
         }
 
         private static TextBlock MakeLabel(string text) =>
@@ -105,7 +194,7 @@ namespace StealthPDF
         //     but the busy overlay is already on screen (with a render yield) so the window never
         //     looks dead.
         //   * The compressor reports per-page progress, pumped into the overlay here.
-        private async void CompressAndSave(int quality, int targetDpi, bool grayscale)
+        private async void CompressAndSave(System.Collections.Generic.IReadOnlyList<CompressOptions> ladder, int start, System.Collections.Generic.IReadOnlyList<string> levelNames, bool alsoZip)
         {
             if (_doc is null) return;
 
@@ -161,18 +250,42 @@ namespace StealthPDF
                 }
                 long beforeBytes = new FileInfo(compressSrc).Length;
 
-                long afterBytes = 0;
+                CompressResult? result = null;
                 await Task.Run(() =>
                 {
-                    var result = PdfCompressHelper.RunCompress(compressSrc, outputPath, targetDpi, quality, grayscale, ct,
+                    result = PdfCompressHelper.RunCompressSmallest(compressSrc, outputPath, ladder, start, ct,
                         (cur, tot) => Dispatcher.BeginInvoke(new Action(() => UpdateFlattenProgress(overlay, cur, tot))));
-                    afterBytes = result.BytesAfter;
                 });
 
-                if (ct.IsCancellationRequested) { SetStatus(Loc("Str_Compress_Cancelled")); return; }
-                SetStatus(string.Format(Loc("Str_Compress_Done"),
-                    FormatSize(beforeBytes), FormatSize(afterBytes),
-                    (100.0 * (beforeBytes - afterBytes) / Math.Max(1, beforeBytes)).ToString("0.#")));
+                if (ct.IsCancellationRequested || result is null) { SetStatus(Loc("Str_Compress_Cancelled")); return; }
+
+                if (result.KeptOriginal)
+                {
+                    // Nothing we tried made it smaller, so no new file was written.
+                    SetStatus(Loc("Str_Compress_NotSmaller_Status"));
+                    StealthDialog.Show(this, Loc("Str_Compress_NotSmaller"), Loc("Str_Compress_Title"),
+                        MessageBoxButton.OK, MessageBoxImage.Information);
+                    // The zip can still help on its own: some sites only take .zip uploads.
+                    if (alsoZip)
+                    {
+                        string zipPath = Path.ChangeExtension(outputPath, ".zip");
+                        if (ZipNextTo(compressSrc, zipPath, Path.GetFileName(outputPath)))
+                            SetStatus(string.Format(Loc("Str_Compress_ZipSaved"), Path.GetFileName(zipPath)));
+                    }
+                    return;
+                }
+
+                long afterBytes = result.BytesAfter;
+                string pct = (100.0 * (beforeBytes - afterBytes) / Math.Max(1, beforeBytes)).ToString("0.#");
+                string msg = string.Format(Loc("Str_Compress_Done"), FormatSize(beforeBytes), FormatSize(afterBytes), pct);
+                if (result.LevelUsed > start && result.LevelUsed < levelNames.Count)
+                    msg += " " + string.Format(Loc("Str_Compress_Escalated"), levelNames[start], levelNames[result.LevelUsed]);
+                if (alsoZip)
+                {
+                    string zipPath = Path.ChangeExtension(outputPath, ".zip");
+                    if (ZipNextTo(outputPath, zipPath, Path.GetFileName(outputPath))) msg += " " + string.Format(Loc("Str_Compress_ZipSaved"), Path.GetFileName(zipPath));
+                }
+                SetStatus(msg);
             }
             catch (OperationCanceledException)
             {

@@ -97,7 +97,9 @@ namespace StealthPDF.Services.Compression
             string type = (d.Elements["/Type"] as PdfName)?.Value ?? "";
             if (type == "/Metadata" || type == "/XRef" || type == "/ObjStm") return null;
             byte[] bytes = d.Stream.Value;
-            if (bytes.Length < 256) return null;             // not worth an entry
+            // Small streams still count: a shared colour profile or palette that compresses to a few bytes
+            // is often the only thing that keeps two identical images from being merged.
+            if (bytes.Length == 0) return null;
 
             // The dictionary must match too (same filter, size, colour space, soft mask...).
             var sb = new StringBuilder();

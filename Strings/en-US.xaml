@@ -1,4 +1,4 @@
-﻿<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                     xmlns:sys="clr-namespace:System;assembly=mscorlib">
 
@@ -582,13 +582,13 @@ You can uninstall via Add/Remove Programs at any time.</sys:String>
     <sys:String x:Key="Str_Scan_Failed">Scan failed:</sys:String>
 
     <!-- ── Compress PDF ─────────────────────────────────────────────── -->
-    <sys:String x:Key="Str_TT_Compress">Compress PDF (downsample images to reduce file size)</sys:String>
+    <sys:String x:Key="Str_TT_Compress">Compress PDF (make the file smaller)</sys:String>
     <sys:String x:Key="Str_Lbl_Compress">Compress</sys:String>
     <sys:String x:Key="Str_Compress_Title">Compress PDF</sys:String>
     <sys:String x:Key="Str_Compress_Quality">JPEG quality (lower = smaller file)</sys:String>
     <sys:String x:Key="Str_Compress_TargetDpi">Target resolution (images already at or below this are left untouched)</sys:String>
-    <sys:String x:Key="Str_Compress_Grayscale">Convert images to grayscale</sys:String>
-    <sys:String x:Key="Str_Compress_Note">Images above the target DPI are downsampled; text, vector art and page rotation are preserved. This is image-level compression (like Acrobat's Optimizer).</sys:String>
+    <sys:String x:Key="Str_Compress_Grayscale">Black and white images (smaller, good for printed or scanned pages)</sys:String>
+    <sys:String x:Key="Str_Compress_Note">Text, drawings and page layout stay exactly as they are. Only pictures get smaller. If a level can't shrink the file, StealthPDF tries the next one, and it never saves a copy that is bigger than your original.</sys:String>
     <sys:String x:Key="Str_Compress_Go">Compress</sys:String>
     <sys:String x:Key="Str_Compress_Working">Compressing</sys:String>
     <sys:String x:Key="Str_Compress_Cancelled">Compression cancelled (no file written)</sys:String>
@@ -612,5 +612,29 @@ You can uninstall via Add/Remove Programs at any time.</sys:String>
     <sys:String x:Key="Str_Stamp_CertPagesCustom">Custom range...</sys:String>
     <sys:String x:Key="Str_Stamp_CertResize">Drag the corner to resize</sys:String>
 
+    <sys:String x:Key="Str_Compress_Checking">Looking at your file…</sys:String>
+    <sys:String x:Key="Str_Compress_CheckFailed">Pick a level and StealthPDF will do its best. It keeps your original if it can't make it smaller.</sys:String>
+    <sys:String x:Key="Str_Compress_AlreadySmall">This file already looks compressed. StealthPDF will still try, and it will tell you if it can't make it any smaller.</sys:String>
+    <sys:String x:Key="Str_Compress_ImagesCanShrink">{0} of {1} pictures can be made smaller.</sys:String>
+    <sys:String x:Key="Str_Compress_HasUncompressed">Some parts of the file aren't compressed yet.</sys:String>
+    <sys:String x:Key="Str_Compress_HasDuplicates">Some pictures are stored more than once and can be shared.</sys:String>
+    <sys:String x:Key="Str_Compress_SomeLeftAlone">{0} pictures use a format StealthPDF leaves as they are (often black and white scans).</sys:String>
+    <sys:String x:Key="Str_Compress_Level">How small?</sys:String>
+    <sys:String x:Key="Str_Compress_Light">Light</sys:String>
+    <sys:String x:Key="Str_Compress_Light_Hint">Looks the same as the original. Good for printing.</sys:String>
+    <sys:String x:Key="Str_Compress_Balanced">Balanced</sys:String>
+    <sys:String x:Key="Str_Compress_Balanced_Hint">Clear on screen and much smaller. Right for most files.</sys:String>
+    <sys:String x:Key="Str_Compress_Strong">Strong</sys:String>
+    <sys:String x:Key="Str_Compress_Strong_Hint">For email and upload limits. Pictures get softer.</sys:String>
+    <sys:String x:Key="Str_Compress_Maximum">Smallest</sys:String>
+    <sys:String x:Key="Str_Compress_Maximum_Hint">As small as it can go. Fine for reading, not for printing photos.</sys:String>
+    <sys:String x:Key="Str_Compress_Custom">Custom settings</sys:String>
+    <sys:String x:Key="Str_Compress_UseCustom">Use these settings instead of the level above</sys:String>
+    <sys:String x:Key="Str_Compress_AlsoZip">Also save a .zip copy</sys:String>
+    <sys:String x:Key="Str_Compress_AlsoZip_Hint">Some websites only take .zip files. The zip is saved next to the PDF.</sys:String>
+    <sys:String x:Key="Str_Compress_Escalated">{0} couldn't shrink it enough, so StealthPDF used {1}.</sys:String>
+    <sys:String x:Key="Str_Compress_ZipSaved">A zip copy is saved as {0}.</sys:String>
+    <sys:String x:Key="Str_Compress_NotSmaller">This file is already as small as StealthPDF can make it, so no new copy was saved. Your original is unchanged.</sys:String>
+    <sys:String x:Key="Str_Compress_NotSmaller_Status">Already as small as it gets, nothing saved</sys:String>
     <sys:String x:Key="Str_Compress_Failed">Compression failed:</sys:String>
 </ResourceDictionary>
