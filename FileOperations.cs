@@ -89,49 +89,60 @@ namespace StealthPDF
             }
             catch (Exception ex) when (IsPasswordException(ex))
             {
-                string? pw = PromptForPassword(path);
-                if (pw is null) return;
-                try
+                // Ask for the password, up to three tries, then work from a decrypted temp copy so
+                // Docnet can render without the password and edits can be saved. PdfSharp alone only
+                // manages this with the OWNER password; with the ordinary open password it refuses
+                // ("owner password is required"), which made such files impossible to open. PDFium
+                // decrypts losslessly with either password; PdfSharp's Import copy is the last resort
+                // (it drops forms and bookmarks).
+                string? prompt = null;
+                for (int attempt = 0; attempt < 3; attempt++)
                 {
-                    if (_doc is not null) { _doc.Close(); _doc = null; }
-                    // Work from a decrypted temp copy so Docnet can render without the password and
-                    // edits can be saved. PdfSharp alone only manages this with the OWNER password; with
-                    // the ordinary open password it refuses ("owner password is required"), which made
-                    // such files impossible to open. PDFium decrypts losslessly with either password;
-                    // PdfSharp's Import copy is the last resort (it drops forms and bookmarks).
+                    string? pw = PromptForPassword(path, prompt);
+                    if (pw is null) return;
                     var tempDec = App.MakeTempFile("dec");
-                    bool decrypted = false;
                     try
                     {
-                        using var full = PdfReader.Open(srcPath, pw, PdfDocumentOpenMode.Modify);
-                        full.Save(tempDec);
-                        decrypted = true;
-                    }
-                    catch (Exception exM) when (IsOwnerPasswordException(exM))
-                    {
-                        decrypted = TryPdfiumStripEncryption(srcPath, tempDec, pw)
-                                    && !PdfFileHasEncryption(tempDec);
-                        if (!decrypted)
+                        if (_doc is not null) { _doc.Close(); _doc = null; }
+                        bool decrypted = false;
+                        try
                         {
-                            using var imp = PdfReader.Open(srcPath, pw, PdfDocumentOpenMode.Import);
-                            using var copy = new PdfDocument();
-                            foreach (var pg in imp.Pages) copy.AddPage(pg);
-                            copy.Save(tempDec);
+                            using var full = PdfReader.Open(srcPath, pw, PdfDocumentOpenMode.Modify);
+                            full.Save(tempDec);
                             decrypted = true;
                         }
+                        catch (Exception exM) when (IsOwnerPasswordException(exM))
+                        {
+                            decrypted = TryPdfiumStripEncryption(srcPath, tempDec, pw)
+                                        && !PdfFileHasEncryption(tempDec);
+                            if (!decrypted)
+                            {
+                                using var imp = PdfReader.Open(srcPath, pw, PdfDocumentOpenMode.Import);
+                                using var copy = new PdfDocument();
+                                foreach (var pg in imp.Pages) copy.AddPage(pg);
+                                copy.Save(tempDec);
+                                decrypted = true;
+                            }
+                        }
+                        if (!decrypted) throw new InvalidOperationException(Loc("Str_Unlock_Failed"));
+                        _doc = PdfReader.Open(tempDec, PdfDocumentOpenMode.Modify);
+                        _currentFile = tempDec;
+                        FinishOpenFile(path, tempDec);
+                        return;
                     }
-                    if (!decrypted) throw new InvalidOperationException(Loc("Str_Unlock_Failed"));
-                    _doc = PdfReader.Open(tempDec, PdfDocumentOpenMode.Modify);
-                    _currentFile = tempDec;
-                    FinishOpenFile(path, tempDec);
+                    catch (Exception ex2) when (IsWrongPassword(ex2))
+                    {
+                        TryDelete(tempDec);
+                        prompt = Loc("Str_Open_WrongPassword");
+                    }
+                    catch (Exception ex2)
+                    {
+                        TryDelete(tempDec);   // never leave a decrypted copy behind after a failed open
+                        StealthDialog.Show(this, string.Format(Loc("Str_Dlg_FailedOpen"), ex2.Message), Loc("Str_Dlg_AppTitle"), MessageBoxButton.OK, MessageBoxImage.Error);
+                        return;
+                    }
                 }
-                catch (Exception ex2)
-                {
-                    string msg = ex2.Message.IndexOf("invalid", StringComparison.OrdinalIgnoreCase) >= 0
-                        ? Loc("Str_Open_WrongPassword")
-                        : string.Format(Loc("Str_Dlg_FailedOpen"), ex2.Message);
-                    StealthDialog.Show(this, msg, Loc("Str_Dlg_AppTitle"), MessageBoxButton.OK, MessageBoxImage.Error);
-                }
+                SetStatus(Loc("Str_Open_PasswordGaveUp"));
             }
             catch (Exception ex) when (IsXRefException(ex))
             {
@@ -268,7 +279,7 @@ namespace StealthPDF
             ex.Message.IndexOf("protected", StringComparison.OrdinalIgnoreCase) >= 0 ||
             ex.Message.IndexOf("encrypted", StringComparison.OrdinalIgnoreCase) >= 0;
 
-        private string? PromptForPassword(string filename, string? message = null)
+        private string? PromptForPassword(string filename, string? message = null, string? okLabel = null)
         {
             string? result = null;
             var win = new Window
@@ -292,7 +303,7 @@ namespace StealthPDF
             var pwBox = new PasswordBox { Margin = new Thickness(0, 0, 0, 14), Height = 26, VerticalContentAlignment = VerticalAlignment.Center };
             sp.Children.Add(pwBox);
             var btnRow = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
-            var okBtn = UiKit.Make(Loc("Str_Pw_Open"), accent: true);
+            var okBtn = UiKit.Make(okLabel ?? Loc("Str_Pw_Open"), accent: true);
             okBtn.Margin = new Thickness(0, 0, 8, 0);
             okBtn.IsDefault = true;
             var cancelBtn = UiKit.Make(Loc("Str_Pw_Cancel"), accent: false);
@@ -313,18 +324,52 @@ namespace StealthPDF
 
         // PDFium takes the path (and password) as UTF-8. Marshalling them as LPStr used the ANSI code
         // page, so a file whose name had Nepali, Chinese or other non-ANSI letters failed to load.
-        [DllImport("pdfium.dll", CallingConvention = CallingConvention.Cdecl, EntryPoint = "FPDF_LoadDocument")]
+        // SetLastError: the PDFium build Docnet ships implements FPDF_GetLastError as Windows'
+        // GetLastError, which the runtime can overwrite between two P/Invokes. Capturing it on this
+        // call (Marshal.GetLastWin32Error) reads the value PDFium actually left.
+        [DllImport("pdfium.dll", CallingConvention = CallingConvention.Cdecl, EntryPoint = "FPDF_LoadDocument", SetLastError = true)]
         private static extern IntPtr FPDF_LoadDocumentRaw(byte[] filePathUtf8, byte[]? passwordUtf8);
 
-        [DllImport("pdfium.dll", CallingConvention = CallingConvention.Cdecl)]
-        private static extern uint FPDF_GetLastError();
-
-        private const uint FPDF_ERR_PASSWORD = 4;
+        private const int FPDF_ERR_PASSWORD = 4;
 
         private static byte[] Utf8Z(string s) => System.Text.Encoding.UTF8.GetBytes(s + "\0");
 
         private static IntPtr FPDF_LoadDocument(string filePath, string? password)
-            => FPDF_LoadDocumentRaw(Utf8Z(filePath), password is null ? null : Utf8Z(password));
+            => FPDF_LoadDocument(filePath, password, out _);
+
+        private static IntPtr FPDF_LoadDocument(string filePath, string? password, out int lastError)
+        {
+            byte[]? pw = password is null ? null : Utf8Z(password);
+            try
+            {
+                var doc = FPDF_LoadDocumentRaw(Utf8Z(filePath), pw);
+                lastError = doc == IntPtr.Zero ? Marshal.GetLastWin32Error() : 0;
+                return doc;
+            }
+            finally
+            {
+                if (pw is not null) Array.Clear(pw, 0, pw.Length);   // don't leave the password lying in memory
+            }
+        }
+
+        // PDFium is not thread-safe. Docnet serializes its own calls on a private static lock; our
+        // direct calls take the same lock so they can't run alongside page or thumbnail rendering.
+        private static readonly object PdfiumLock = FindDocnetLock() ?? new object();
+
+        private static object? FindDocnetLock()
+        {
+            try
+            {
+                const System.Reflection.BindingFlags F = System.Reflection.BindingFlags.Static
+                    | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public;
+                var f = typeof(DocLib).GetField("Lock", F);
+                if (f?.GetValue(null) is { } o) return o;
+                foreach (var t in typeof(DocLib).Assembly.GetTypes())
+                    if (t.GetField("Lock", F)?.GetValue(null) is { } o2) return o2;
+            }
+            catch { }
+            return null;
+        }
 
         /// <summary>True when PDFium refuses to open the file without a password (an open password,
         /// not just permission limits).</summary>
@@ -333,12 +378,18 @@ namespace StealthPDF
             try
             {
                 try { _ = DocLib.Instance; } catch { }
-                var doc = FPDF_LoadDocument(path, null);
-                if (doc != IntPtr.Zero) { FPDF_CloseDocument(doc); return false; }
-                return FPDF_GetLastError() == FPDF_ERR_PASSWORD;
+                lock (PdfiumLock)
+                {
+                    var doc = FPDF_LoadDocument(path, null, out int err);
+                    if (doc != IntPtr.Zero) { FPDF_CloseDocument(doc); return false; }
+                    return err == FPDF_ERR_PASSWORD;
+                }
             }
             catch { return false; }
         }
+
+        private static bool IsWrongPassword(Exception ex) =>
+            ex.Message.IndexOf("password is invalid", StringComparison.OrdinalIgnoreCase) >= 0;
 
         [DllImport("pdfium.dll", CallingConvention = CallingConvention.Cdecl)]
         private static extern void FPDF_CloseDocument(IntPtr document);
@@ -394,6 +445,8 @@ namespace StealthPDF
                 // so force it now before we call PDFium P/Invoke directly.
                 try { _ = DocLib.Instance; } catch { }
 
+                lock (PdfiumLock)
+                {
                 var doc = FPDF_LoadDocument(sourcePath, password);
                 if (doc == IntPtr.Zero) return false;
                 try
@@ -422,6 +475,7 @@ namespace StealthPDF
                     return true;
                 }
                 finally { FPDF_CloseDocument(doc); }
+                }
             }
             catch { return false; }
         }
@@ -434,6 +488,7 @@ namespace StealthPDF
         /// </summary>
         private static bool TryPdfiumSaveWithZeroRotations(string sourcePath, string destPath)
         {
+            lock (PdfiumLock)
             try
             {
                 var doc = FPDF_LoadDocument(sourcePath, null);

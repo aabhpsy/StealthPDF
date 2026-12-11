@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.IO;
 using System.Threading.Tasks;
 using System.Windows;
@@ -26,8 +26,11 @@ namespace StealthPDF
     //      report "not encrypted" for exactly the files that were.
     public partial class MainWindow
     {
+        private bool _unlockBusy;
+
         private async void RemovePassword_Click(object sender, RoutedEventArgs e)
         {
+            if (_unlockBusy) return;   // a second click while a copy is being made would race on the same files
             if (_doc is null || _currentFile is null)
             {
                 StealthDialog.Show(this, Loc("Str_Unlock_NoDoc"), "StealthPDF",
@@ -85,12 +88,16 @@ namespace StealthPDF
             if (snapshot is null && needsOpenPassword)
             {
                 password = PromptForPassword(lockedPath,
-                    string.Format(Loc("Str_Unlock_AskPassword"), System.IO.Path.GetFileName(_originalFile ?? lockedPath)));
+                    string.Format(Loc("Str_Unlock_AskPassword"), System.IO.Path.GetFileName(_originalFile ?? lockedPath)),
+                    Loc("Str_Unlock_Continue"));
                 if (password is null) return;
             }
 
+            _unlockBusy = true;
             var busy = ShowBusyOverlay(Loc("Str_Unlock_Working"));
-            string tmpOut = destPath + ".partial";
+            // Written next to the destination under a unique name (so it never clobbers a file the user
+            // has), checked, then swapped into place.
+            string tmpOut = destPath + "." + Guid.NewGuid().ToString("N").Substring(0, 8) + ".partial";
             try
             {
                 bool ok = await Task.Run(() =>
@@ -122,8 +129,14 @@ namespace StealthPDF
                         MessageBoxButton.OK, MessageBoxImage.Error);
                     return;
                 }
-                if (File.Exists(destPath)) File.Delete(destPath);   // the Save dialog already asked to replace it
-                File.Move(tmpOut, destPath);
+                // The Save dialog already asked before replacing an existing file. Replace swaps it in one
+                // step, so a failure can't leave the user with neither file.
+                if (File.Exists(destPath))
+                {
+                    try { File.Replace(tmpOut, destPath, null); }
+                    catch (IOException) { File.Copy(tmpOut, destPath, overwrite: true); }
+                }
+                else File.Move(tmpOut, destPath);
 
                 SetStatus(string.Format(Loc("Str_Unlock_Done"), System.IO.Path.GetFileName(destPath)));
                 // Offer to open the unlocked copy in a new tab so the user can keep working with a
@@ -135,14 +148,15 @@ namespace StealthPDF
             }
             catch (Exception ex)
             {
-                string msg = ex.Message.IndexOf("invalid", StringComparison.OrdinalIgnoreCase) >= 0
-                    ? Loc("Str_Open_WrongPassword")
+                string msg = IsWrongPassword(ex)
+                    ? Loc("Str_Unlock_WrongPassword")
                     : Loc("Str_Unlock_Failed") + "\n\n" + ex.Message;
                 StealthDialog.Show(this, msg, "StealthPDF", MessageBoxButton.OK, MessageBoxImage.Error);
             }
             finally
             {
                 HideBusyOverlay(busy);
+                _unlockBusy = false;
                 TryDelete(snapshot);
                 TryDelete(tmpOut);
             }

@@ -77,6 +77,9 @@
     <sys:String x:Key="Str_Unlock_OpenNow">The unlocked copy is saved here:&#x0a;{0}&#x0a;&#x0a;Open it now?</sys:String>
     <sys:String x:Key="Str_Unlock_Failed">StealthPDF couldn't make an unlocked copy of this file. It may be damaged, or use a kind of protection StealthPDF can't read yet.</sys:String>
     <sys:String x:Key="Str_Open_WrongPassword">That password didn't open the file. Please check it and try again.</sys:String>
+    <sys:String x:Key="Str_Open_PasswordGaveUp">The file stayed closed after three tries. Open it again whenever you have the password.</sys:String>
+    <sys:String x:Key="Str_Unlock_WrongPassword">That password didn't open the file, so no copy was saved. Please check it and try Remove password again.</sys:String>
+    <sys:String x:Key="Str_Unlock_Continue">Continue</sys:String>
     <sys:String x:Key="Str_Pw_Title">Password needed</sys:String>
     <sys:String x:Key="Str_Pw_Prompt">"{0}" is protected with a password. Type it to open the file.</sys:String>
     <sys:String x:Key="Str_Pw_Open">Open</sys:String>
