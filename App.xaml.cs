@@ -69,7 +69,7 @@ namespace StealthPDF
             if (!CheckPdfiumIntegrity()) { Shutdown(2); return; }
 
             // Handle uninstall flag (called by Add/Remove Programs)
-            if (e.Args.Length > 0 &&
+            if (!IsPackaged && e.Args.Length > 0 &&
                 string.Equals(e.Args[0], "/uninstall", StringComparison.OrdinalIgnoreCase))
             {
                 Uninstall();
@@ -383,7 +383,7 @@ namespace StealthPDF
                 try
                 {
                     Directory.CreateDirectory(CrashReporter.LogDir);
-                    Process.Start(new ProcessStartInfo(CrashReporter.LogDir) { UseShellExecute = true });
+                    Process.Start(new ProcessStartInfo(PathForExplorer(CrashReporter.LogDir)) { UseShellExecute = true });
                 }
                 catch { }
             };
@@ -535,10 +535,61 @@ namespace StealthPDF
         // ============================================================
 
         /// <summary>
+        /// True when running from an MSIX package, i.e. the Microsoft Store build. The Store installs,
+        /// updates and registers the .pdf file type for packaged apps, so the app's own installer,
+        /// portable badge and update check stay out of the way there. Same EXE in every download.
+        /// </summary>
+        internal static bool IsPackaged => _isPackaged.Value;
+
+        private static readonly Lazy<bool> _isPackaged = new(() =>
+        {
+            try
+            {
+                int length = 0;
+                // A packaged process asks for a bigger buffer; anything else (no package, or an
+                // unexpected error) counts as not packaged, so normal copies keep their installer.
+                return GetCurrentPackageFullName(ref length, null) == ErrorInsufficientBuffer;
+            }
+            catch { return false; }   // API missing (pre-Windows 8): never packaged
+        });
+
+        private const int ErrorInsufficientBuffer = 122;
+
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
+        private static extern int GetCurrentPackageFullName(ref int packageFullNameLength, StringBuilder? packageFullName);
+
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
+        private static extern int GetCurrentPackageFamilyName(ref int packageFamilyNameLength, StringBuilder? packageFamilyName);
+
+        /// <summary>
+        /// The folder Explorer should open for a path under LocalAppData. In the Store copy Windows keeps
+        /// the app's LocalAppData files in its private package folder, which Explorer (running outside
+        /// the package) only finds at the real location. Unpackaged copies get the path back unchanged.
+        /// </summary>
+        internal static string PathForExplorer(string path)
+        {
+            if (!IsPackaged) return path;
+            try
+            {
+                string local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+                if (!path.StartsWith(local, StringComparison.OrdinalIgnoreCase)) return path;
+                int length = 0;
+                GetCurrentPackageFamilyName(ref length, null);
+                var family = new StringBuilder(length);
+                if (GetCurrentPackageFamilyName(ref length, family) != 0) return path;
+                string real = Path.Combine(local, "Packages", family.ToString(), "LocalCache", "Local")
+                              + path.Substring(local.Length);
+                return Directory.Exists(real) ? real : path;
+            }
+            catch { return path; }
+        }
+
+        /// <summary>
         /// True when running from outside the installed location (i.e. portable mode).
         /// </summary>
         internal static bool IsPortable()
         {
+            if (IsPackaged) return false;   // the Store installed it
             string currentExe = Process.GetCurrentProcess().MainModule!.FileName;
             return !string.Equals(currentExe, InstallExe, StringComparison.OrdinalIgnoreCase);
         }
@@ -550,6 +601,7 @@ namespace StealthPDF
         /// </summary>
         internal static void InstallAndRelaunch(string? fileToOpen, bool wantDesktop)
         {
+            if (IsPackaged) return;   // the Store owns installing, updating and file types
             DoInstall(wantDesktop);
 
             if (!IsDefaultPdfHandler())
