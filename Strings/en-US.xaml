@@ -428,7 +428,7 @@ You can uninstall via Add/Remove Programs at any time.</sys:String>
     <sys:String x:Key="Str_Menu_RemoveFromRecents">Remove from recents</sys:String>
 
     <!-- Import images as PDF / Compress to ZIP -->
-    <sys:String x:Key="Str_Menu_Import">Import images as PDF</sys:String>
+    <sys:String x:Key="Str_Menu_Import">Create PDF from files</sys:String>
     <sys:String x:Key="Str_Menu_CompressZip">Compress to ZIP</sys:String>
     <sys:String x:Key="Str_Filter_Images">Images</sys:String>
     <sys:String x:Key="Str_Filter_AllFiles">All files</sys:String>
@@ -577,6 +577,23 @@ You can uninstall via Add/Remove Programs at any time.</sys:String>
     <sys:String x:Key="Str_Scan_Cancelled">Scan cancelled</sys:String>
     <sys:String x:Key="Str_Scan_ScannedPdf">Scanned.pdf</sys:String>
     <sys:String x:Key="Str_Scan_Done">Scanned {0} page(s) into a new PDF</sys:String>
+    <sys:String x:Key="Str_Menu_File_CreateFromFiles">Create PDF from files…</sys:String>
+    <sys:String x:Key="Str_Menu_File_Scan">Scan to PDF…</sys:String>
+    <sys:String x:Key="Str_Create_Title">Create PDF from files</sys:String>
+    <sys:String x:Key="Str_Create_FilterAll">Files StealthPDF can turn into PDF</sys:String>
+    <sys:String x:Key="Str_Create_FilterDocs">Word, Excel, PowerPoint and other documents</sys:String>
+    <sys:String x:Key="Str_Create_FilterText">Text files</sys:String>
+    <sys:String x:Key="Str_Create_Working">Making your PDF…</sys:String>
+    <sys:String x:Key="Str_Create_Done">Made a PDF from {0} file(s), not saved yet</sys:String>
+    <sys:String x:Key="Str_Create_Skipped">Your PDF is ready, but some files couldn't be added:</sys:String>
+    <sys:String x:Key="Str_Create_SkippedMore">and {0} more</sys:String>
+    <sys:String x:Key="Str_Create_NeedsOffice">needs Microsoft Office or LibreOffice</sys:String>
+    <sys:String x:Key="Str_Create_OfficeHelp">StealthPDF turns Word, Excel and PowerPoint files into PDF using Microsoft Office or LibreOffice, whichever is on this computer, and nothing is uploaded. LibreOffice is free from libreoffice.org.</sys:String>
+    <sys:String x:Key="Str_Create_UnknownType">StealthPDF can't turn this kind of file into a PDF</sys:String>
+    <sys:String x:Key="Str_Create_Protected">it is password protected or damaged</sys:String>
+    <sys:String x:Key="Str_Create_NothingUsable">None of these files could be turned into a PDF.</sys:String>
+    <sys:String x:Key="Str_Scan_Looking">Looking for scanners…</sys:String>
+    <sys:String x:Key="Str_Scan_NoneListed">No scanner showed up in the list. Make sure it is switched on and connected, then press Scan and Windows will let you pick it.</sys:String>
     <sys:String x:Key="Str_Scan_NoneFound">No scanner was found. Connect or install your scanner (WIA or TWAIN), or pick &quot;Choose at scan time...&quot; to use the Windows scanner dialog.</sys:String>
     <sys:String x:Key="Str_Scan_PickAtScanTime">Choose at scan time...</sys:String>
     <sys:String x:Key="Str_Scan_Failed">Scan failed:</sys:String>

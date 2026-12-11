@@ -20,37 +20,27 @@ namespace StealthPDF
     {
         // ----- Import images as a single PDF -------------------------------------------------
 
-        private void ImportImages_Click(object sender, RoutedEventArgs e)
+        private void ImportImages_Click(object sender, RoutedEventArgs e) => CreateFromFiles_Click(sender, e);
+
+        // File > Create PDF from files. Pictures, PDFs, text files and (with Microsoft Office or
+        // LibreOffice installed) Word, Excel, PowerPoint, OpenDocument, RTF and HTML files, combined
+        // into one new unsaved PDF in name order.
+        private void CreateFromFiles_Click(object sender, RoutedEventArgs e)
         {
             var dlg = new OpenFileDialog
             {
-                Title       = Loc("Str_Menu_Import"),
-                Filter      = $"{Loc("Str_Filter_Images")}|*.jpg;*.jpeg;*.png;*.bmp;*.gif;*.tif;*.tiff|{Loc("Str_Filter_AllFiles")}|*.*",
+                Title       = Loc("Str_Create_Title"),
+                Filter      = $"{Loc("Str_Create_FilterAll")}|*.pdf;*.jpg;*.jpeg;*.png;*.bmp;*.gif;*.tif;*.tiff;{string.Join(";", TextExt.Concat(OfficeExtList).Select(x => "*" + x))}" +
+                              $"|{Loc("Str_Filter_Images")}|*.jpg;*.jpeg;*.png;*.bmp;*.gif;*.tif;*.tiff" +
+                              $"|{Loc("Str_Create_FilterDocs")}|{string.Join(";", OfficeExtList.Select(x => "*" + x))}" +
+                              $"|{Loc("Str_Create_FilterText")}|{string.Join(";", TextExt.Select(x => "*" + x))}" +
+                              $"|{Loc("Str_Filter_AllFiles")}|*.*",
                 Multiselect = true
             };
             if (dlg.ShowDialog(this) != true) return;
-
-            // Open in its own tab using the same flow as New, so the import is treated as UNSAVED work:
-            // dirty (orange Save icon), Save routes to Save As (no real file yet), and Close warns.
-            var target = BeginTabLoad(out var prev, out bool createdNew);
-            try
-            {
-                string tempPath = BuildPdfFromImages(dlg.FileNames);
-                _doc = PdfReader.Open(tempPath, PdfDocumentOpenMode.Modify);
-                FinishOpenFile("Imported.pdf", tempPath);
-                _originalFile = null;   // no saved location yet -> Save becomes Save As
-                MarkDirty(true);        // unsaved -> orange icon + close warns
-                SetStatus(string.Format(Loc("Str_Status_Imported"), dlg.FileNames.Length));
-                CaptureSessionState(_active!);
-                SetTool(_currentTool);
-                RebuildTabStrip();
-            }
-            catch (Exception ex)
-            {
-                AbortTabLoad(target, prev, createdNew);
-                StealthDialog.Show(this, Loc("Str_Err_ImportFailed") + "\n" + ex.Message,
-                    "StealthPDF", MessageBoxButton.OK, MessageBoxImage.Error);
-            }
+            var files = dlg.FileNames.OrderBy(f => Path.GetFileName(f), StringComparer.CurrentCultureIgnoreCase).ToList();
+            if (files.Count == 1 && IsPdfPath(files[0])) { OpenInNewTab(files[0]); return; }
+            BuildAndOpenCombined(files, new List<string>(), files.Count == 1 ? Path.GetFileNameWithoutExtension(files[0]) + ".pdf" : "Combined.pdf");
         }
 
         // Builds a PDF where each page is exactly one source image. Multi-frame TIFF/GIF expand to one
@@ -121,6 +111,12 @@ namespace StealthPDF
         private static bool IsImagePath(string p)    => DropImageExt.Any(e => p.EndsWith(e, StringComparison.OrdinalIgnoreCase));
         private static bool IsOpenablePath(string p) => IsPdfPath(p) || IsImagePath(p);
 
+        // Files that become PDF pages by conversion rather than by opening.
+        private static readonly string[] TextExt = [".txt", ".text", ".md", ".csv", ".tsv", ".log", ".json", ".xml", ".ini", ".cfg", ".yaml", ".yml", ".ps1", ".bat", ".cmd", ".cs", ".py", ".js", ".ts", ".java", ".c", ".cpp", ".h", ".sql", ".sh"];
+        private static readonly string[] OfficeExtList = [".doc", ".docx", ".docm", ".rtf", ".odt", ".htm", ".html", ".wps", ".xls", ".xlsx", ".xlsm", ".xlsb", ".ods", ".ppt", ".pptx", ".pptm", ".pps", ".ppsx", ".odp"];
+        private static bool IsTextPath(string p)        => TextExt.Any(e => p.EndsWith(e, StringComparison.OrdinalIgnoreCase));
+        private static bool IsConvertiblePath(string p) => IsTextPath(p) || StealthPDF.Services.Creation.OfficeConverter.Handles(p);
+
         // Entry point for any file/folder/archive drop. Expands dropped folders (recursively) and .zip
         // archives, then opens the collected PDFs/images - asking merge-vs-separate when there's >1.
         private void OnPathsDropped(string[] paths)
@@ -140,7 +136,7 @@ namespace StealthPDF
                         var dir = ExtractZipToTemp(p);
                         if (dir != null) { expanded = true; tempDirs.Add(dir); CollectOpenable(dir, found); }
                     }
-                    else if (IsOpenablePath(p)) found.Add(p);
+                    else if (IsOpenablePath(p) || IsConvertiblePath(p)) found.Add(p);
                 }
             }
             catch (Exception ex)
@@ -181,7 +177,7 @@ namespace StealthPDF
 
             if (choice == 0)
             {
-                OpenMerged(found, tempDirs);   // async: builds on a background thread, then owns temp cleanup
+                BuildAndOpenCombined(found, tempDirs, "Combined.pdf");   // async: builds on a background thread, then owns temp cleanup
             }
             else if (choice == 1)
             {
@@ -196,6 +192,7 @@ namespace StealthPDF
         private void OpenDropped(string path)
         {
             if (IsPdfPath(path)) OpenInNewTab(path);
+            else if (IsConvertiblePath(path)) BuildAndOpenCombined([path], new List<string>(), Path.GetFileNameWithoutExtension(path) + ".pdf");
             else OpenImagesAsImportedTab([path], Path.GetFileName(path));
         }
 
@@ -210,19 +207,24 @@ namespace StealthPDF
             foreach (var f in found)
             {
                 if (IsPdfPath(f)) OpenInNewTab(f);
+                else if (IsConvertiblePath(f)) BuildAndOpenCombined([f], new List<string>(), Path.GetFileNameWithoutExtension(f) + ".pdf");
                 else OpenImagesAsImportedTab([f], Path.GetFileName(f));
             }
         }
 
-        private async void OpenMerged(List<string> found, List<string> tempDirs)
+        // Builds one PDF from the files (in order) off the UI thread and opens it as a new unsaved
+        // tab. Files that couldn't be used are listed afterwards instead of silently dropped.
+        private async void BuildAndOpenCombined(List<string> found, List<string> tempDirs, string displayName)
         {
             var target = BeginTabLoad(out var prev, out bool createdNew);
-            var busy = ShowBusyOverlay(Loc("Str_Drop_Merging"));
+            bool converting = found.Any(IsConvertiblePath);
+            var busy = ShowBusyOverlay(Loc(converting ? "Str_Create_Working" : "Str_Drop_Merging"));
             var ct = BeginCancellableOp("merge");   // Esc cancels; the busy overlay keeps the window draggable
+            var skipped = new List<(string file, string reason)>();
             try
             {
                 // Build off the UI thread so the window stays responsive (and movable) while it works.
-                string? tempPath = await Task.Run(() => BuildCombinedPdf(found, ct));
+                string? tempPath = await Task.Run(() => BuildCombinedPdf(found, ct, skipped));
 
                 if (ct.IsCancellationRequested || tempPath == null)
                 {
@@ -233,20 +235,22 @@ namespace StealthPDF
                 }
 
                 _doc = PdfReader.Open(tempPath, PdfDocumentOpenMode.Modify);
-                FinishOpenFile("Combined.pdf", tempPath);
+                FinishOpenFile(displayName, tempPath);
                 _originalFile = null;   // unsaved -> Save routes to Save As
                 MarkDirty(true);
-                SetStatus(string.Format(Loc("Str_Status_Merged"), found.Count));
+                SetStatus(string.Format(Loc("Str_Create_Done"), found.Count - skipped.Count));
                 CaptureSessionState(_active!);
                 SetTool(_currentTool);
                 RebuildTabStrip();
                 HideBusyOverlay(busy);
+                if (skipped.Count > 0) ShowSkipped(skipped);
             }
             catch (Exception ex)
             {
                 HideBusyOverlay(busy);
                 AbortTabLoad(target, prev, createdNew);
-                StealthDialog.Show(this, Loc("Str_Err_ImportFailed") + "\n" + ex.Message,
+                if (skipped.Count > 0) ShowSkipped(skipped);
+                else StealthDialog.Show(this, Loc("Str_Err_ImportFailed") + "\n" + ex.Message,
                     "StealthPDF", MessageBoxButton.OK, MessageBoxImage.Error);
             }
             finally
@@ -254,6 +258,15 @@ namespace StealthPDF
                 EndCancellableOp();
                 CleanupDirs(tempDirs);
             }
+        }
+
+        private void ShowSkipped(List<(string file, string reason)> skipped)
+        {
+            var lines = skipped.Take(12).Select(s => "\u2022 " + Path.GetFileName(s.file) + ": " + s.reason);
+            string msg = Loc("Str_Create_Skipped") + "\n\n" + string.Join("\n", lines);
+            if (skipped.Count > 12) msg += "\n" + string.Format(Loc("Str_Create_SkippedMore"), skipped.Count - 12);
+            if (skipped.Any(s => s.reason == Loc("Str_Create_NeedsOffice"))) msg += "\n\n" + Loc("Str_Create_OfficeHelp");
+            StealthDialog.Show(this, msg, Loc("Str_Create_Title"), MessageBoxButton.OK, MessageBoxImage.Information);
         }
 
         // Opens the given image(s) as a single unsaved imported-PDF tab (same flow as Import Images).
@@ -279,33 +292,64 @@ namespace StealthPDF
             }
         }
 
-        // Builds one PDF from a mix of PDFs (pages imported in order) and images (one page each).
-        // Unreadable / encrypted entries are skipped rather than aborting the whole merge.
-        private static string? BuildCombinedPdf(List<string> files, CancellationToken ct)
+        // Builds one PDF from a mix of PDFs (pages imported in order), images (one page per frame),
+        // text files (laid out as real text) and office documents (converted by Office or LibreOffice).
+        // Anything that can't be used goes into skipped with a plain reason instead of stopping the rest.
+        private static string? BuildCombinedPdf(List<string> files, CancellationToken ct, List<(string file, string reason)> skipped)
         {
+            string R(string key, string fallback) => Application.Current?.Dispatcher.Invoke(() => Application.Current.TryFindResource(key) as string) ?? fallback;
+            var pageSize = System.Globalization.RegionInfo.CurrentRegion.IsMetric ? PdfSharpCore.PageSize.A4 : PdfSharpCore.PageSize.Letter;
             using var outPdf = new PdfDocument();
             foreach (var f in files)
             {
                 if (ct.IsCancellationRequested) return null;
-                if (IsPdfPath(f))
+                try
                 {
-                    try
+                    if (IsPdfPath(f))
                     {
                         using var src = PdfReader.Open(f, PdfDocumentOpenMode.Import);
                         for (int i = 0; i < src.PageCount; i++) outPdf.AddPage(src.Pages[i]);
                     }
-                    catch { /* skip an unreadable/encrypted PDF */ }
+                    else if (IsImagePath(f))
+                    {
+                        AddImagePagesFromFile(outPdf, f);
+                    }
+                    else if (IsTextPath(f))
+                    {
+                        StealthPDF.Services.Creation.TextToPdf.AppendText(outPdf, StealthPDF.Services.Creation.TextToPdf.ReadText(f), pageSize);
+                    }
+                    else if (StealthPDF.Services.Creation.OfficeConverter.Handles(f))
+                    {
+                        string tmp = Path.Combine(Path.GetTempPath(), "StealthPDF-conv-" + Guid.NewGuid().ToString("N").Substring(0, 8) + ".pdf");
+                        try
+                        {
+                            string? err = StealthPDF.Services.Creation.OfficeConverter.Convert(f, tmp, ct);
+                            if (err != null)
+                            {
+                                skipped.Add((f, err == "NO_CONVERTER" ? R("Str_Create_NeedsOffice", "needs Microsoft Office or LibreOffice") : err));
+                                continue;
+                            }
+                            using var src = PdfReader.Open(tmp, PdfDocumentOpenMode.Import);
+                            for (int i = 0; i < src.PageCount; i++) outPdf.AddPage(src.Pages[i]);
+                        }
+                        finally { try { File.Delete(tmp); } catch { } }
+                    }
+                    else skipped.Add((f, R("Str_Create_UnknownType", "StealthPDF can't turn this kind of file into a PDF")));
                 }
-                else
+                catch (OperationCanceledException) { return null; }
+                catch (Exception) when (IsPdfPath(f))
                 {
-                    try { AddImagePagesFromFile(outPdf, f); } catch { /* skip an unreadable image */ }
+                    skipped.Add((f, R("Str_Create_Protected", "it is password protected or damaged")));
+                }
+                catch (Exception ex)
+                {
+                    skipped.Add((f, ex.Message));
                 }
             }
 
             if (ct.IsCancellationRequested) return null;
             if (outPdf.PageCount == 0)
-                throw new InvalidOperationException(
-                    Application.Current.TryFindResource("Str_Err_NoImages") as string ?? "Nothing could be read.");
+                throw new InvalidOperationException(R("Str_Create_NothingUsable", "None of these files could be turned into a PDF."));
 
             string outPath = Path.Combine(Path.GetTempPath(),
                 $"Combined-{DateTime.Now:yyyyMMdd-HHmmss-fff}.pdf");

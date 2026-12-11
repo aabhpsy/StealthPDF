@@ -32,6 +32,7 @@
     <Compile Include="..\Services\SearchService.cs" Link="Services\SearchService.cs" />
     <Compile Include="..\Services\Compression\*.cs" Link="Services\Compression\%(Filename)%(Extension)" />
     <Compile Include="..\Services\Fonts\*.cs" Link="Services\Fonts\%(Filename)%(Extension)" />
+    <Compile Include="..\Services\Creation\TextToPdf.cs" Link="Services\Creation\TextToPdf.cs" />
     <Compile Include="..\Services\Stamping\*.cs" Link="Services\Stamping\%(Filename)%(Extension)" />
     <Compile Include="..\StampModels.cs" Link="StampModels.cs" />
     <Compile Include="..\Services\Signing\ICertificateProvider.cs" Link="Services\Signing\ICertificateProvider.cs" />

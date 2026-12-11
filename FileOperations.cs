@@ -800,7 +800,8 @@ namespace StealthPDF
             TextOptions.SetTextFormattingMode(menu, TextFormattingMode.Display);
             TextOptions.SetTextRenderingMode(menu, TextRenderingMode.Grayscale);
 
-            menu.Items.Add(MakeMenuItem(Loc("Str_Menu_Import") + "...", (s2, e2) => ImportImages_Click(s2, e2)));
+            menu.Items.Add(MakeMenuItem(Loc("Str_Menu_File_CreateFromFiles"), (s2, e2) => CreateFromFiles_Click(s2, e2)));
+            menu.Items.Add(MakeMenuItem(Loc("Str_Menu_File_Scan"), (_, _) => OpenScanDialog()));
             menu.Items.Add(new Separator());
 
             var recents = App.GetRecentFiles();
