@@ -43,8 +43,30 @@ namespace StealthPDF
             if (!sig.SessionOnly) PersistSignatures();
         }
 
+        // Ids of signatures a certification stamp in any open document still points at. Those can't
+        // vanish mid-session or the stamp would lose its signature before the document is saved.
+        private HashSet<string> SignatureIdsInUse()
+        {
+            var ids = new HashSet<string>();
+            void Add(StampSpec? spec) { if (spec?.CertSignatureId is { Length: > 0 } id) ids.Add(id); }
+            Add(_docStampSpec);
+            foreach (var s in _sessions) Add(s.DocStampSpec);
+            return ids;
+        }
+
+        // Takes a signature off this computer. One still used by an open document's stamp stays in
+        // memory until StealthPDF closes, so that document still saves correctly.
+        private void ForgetSignature(SavedSignature sig, HashSet<string> inUse)
+        {
+            if (inUse.Contains(sig.Id)) sig.SessionOnly = true;
+            else _signatureStore.Remove(sig);
+            if (ReferenceEquals(_pendingSignature, sig)) _pendingSignature = null;
+            if (ReferenceEquals(_activeSignatureChoice, sig)) _activeSignatureChoice = null;
+            if (ReferenceEquals(_activeInitialsChoice, sig)) _activeInitialsChoice = null;
+        }
+
         // Checkbox shared by the signature popup and the draw window, so the choice reads the same in both.
-        private CheckBox MakeKeepSignaturesBox()
+        private CheckBox MakeKeepSignaturesBox(Action<bool>? changed = null)
         {
             var cb = new CheckBox
             {
@@ -56,7 +78,7 @@ namespace StealthPDF
                 VerticalAlignment = VerticalAlignment.Center,
                 Foreground = (SolidColorBrush)FindResource("TextSecondary"),
             };
-            cb.Click += (_, _) => KeepNewSignatures = cb.IsChecked == true;
+            cb.Click += (_, _) => { KeepNewSignatures = cb.IsChecked == true; changed?.Invoke(cb.IsChecked == true); };
             return cb;
         }
 
@@ -485,11 +507,13 @@ namespace StealthPDF
                         StealthDialog.Show(this, Loc("Str_Sig_DeleteConfirm"), "StealthPDF",
                             MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
                         return;
-                    _signatureStore.Remove(sigCopy);
-                    if (ReferenceEquals(_pendingSignature, sigCopy)) _pendingSignature = null;
-                    if (ReferenceEquals(_activeSignatureChoice, sigCopy)) _activeSignatureChoice = null;
-                    if (ReferenceEquals(_activeInitialsChoice, sigCopy)) _activeInitialsChoice = null;
-                    PersistSignatures();
+                    bool wasSaved = !sigCopy.SessionOnly;
+                    var inUse = SignatureIdsInUse();
+                    ForgetSignature(sigCopy, inUse);
+                    // A signature still used by a stamp in an open document can't be removed from the
+                    // list yet; it stays as "only for now", so deleting it again would do nothing.
+                    if (!wasSaved && inUse.Contains(sigCopy.Id)) { SetStatus(Loc("Str_Sig_InUse")); return; }
+                    if (wasSaved && !_signatureStore.Persist()) SetStatus(Loc("Str_Sig_SaveFailed"));
                     ShowSignaturePopup(); // refresh
                 };
                 itemGrid.Children.Add(delBtn);
@@ -574,7 +598,7 @@ namespace StealthPDF
             var keepBox = MakeKeepSignaturesBox();
             Grid.SetColumn(keepBox, 0);
             keepRow.Children.Add(keepBox);
-            if (_signatureStore.Signatures.Count > 0)
+            if (_signatureStore.HasSaved)
             {
                 var clearAll = UiKit.Make(Loc("Str_Sig_ClearAll"), accent: false);
                 clearAll.ToolTip = Loc("Str_Sig_ClearAllHint");
@@ -584,12 +608,9 @@ namespace StealthPDF
                     if (StealthDialog.Show(this, Loc("Str_Sig_ClearAllConfirm"), "StealthPDF",
                             MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes)
                         return;
-                    _signatureStore.Clear();
-                    _pendingSignature = null;
-                    _activeSignatureChoice = null;
-                    _activeInitialsChoice = null;
-                    PersistSignatures();
-                    SetStatus(Loc("Str_Sig_Cleared"));
+                    var inUse = SignatureIdsInUse();
+                    foreach (var sig in _signatureStore.Signatures.ToList()) ForgetSignature(sig, inUse);
+                    SetStatus(Loc(_signatureStore.Persist() ? "Str_Sig_Cleared" : "Str_Sig_SaveFailed"));
                     ShowSignaturePopup();
                 };
                 Grid.SetColumn(clearAll, 1);
@@ -803,7 +824,7 @@ namespace StealthPDF
                 drawCanvas.Children.Add(placeholder);
             };
 
-            var saveBtn = UiKit.Make(Loc("Str_Sig_SaveSig"), accent: true);
+            var saveBtn = UiKit.Make(Loc(KeepNewSignatures ? "Str_Sig_SaveSig" : "Str_Sig_UseSig"), accent: true);
             saveBtn.Click += (s, e) =>
             {
                 if (strokes.Count == 0)
@@ -845,7 +866,7 @@ namespace StealthPDF
             var bottomRow = new Grid();
             bottomRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             bottomRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            var keepBox = MakeKeepSignaturesBox();
+            var keepBox = MakeKeepSignaturesBox(keep => saveBtn.Content = Loc(keep ? "Str_Sig_SaveSig" : "Str_Sig_UseSig"));
             keepBox.Margin = new Thickness(0, 0, 8, 0);
             Grid.SetColumn(keepBox, 0);
             Grid.SetColumn(btnPanel, 1);
@@ -875,20 +896,26 @@ namespace StealthPDF
             {
                 // Load fully into memory (so the file isn't left locked) and cap the size: a phone
                 // photo of a signature doesn't need 4000 pixels, and a huge one bloats signatures.json.
-                var bmp = new System.Windows.Media.Imaging.BitmapImage();
-                bmp.BeginInit();
-                bmp.CacheOption = System.Windows.Media.Imaging.BitmapCacheOption.OnLoad;
-                bmp.CreateOptions = System.Windows.Media.Imaging.BitmapCreateOptions.IgnoreColorProfile;
-                bmp.UriSource = new Uri(dlg.FileName);
-                bmp.EndInit();
-                System.Windows.Media.Imaging.BitmapSource src = bmp;
+                // Read the size from the header first, then decode straight to the capped size so a
+                // huge photo is never held in memory at full resolution.
                 const int MaxSide = 1200;
-                int longSide = Math.Max(bmp.PixelWidth, bmp.PixelHeight);
-                if (longSide > MaxSide)
+                int pw, ph;
+                using (var fs = System.IO.File.OpenRead(dlg.FileName))
                 {
-                    double f = (double)MaxSide / longSide;
-                    src = new System.Windows.Media.Imaging.TransformedBitmap(bmp, new ScaleTransform(f, f));
+                    var head = System.Windows.Media.Imaging.BitmapDecoder.Create(fs,
+                        System.Windows.Media.Imaging.BitmapCreateOptions.DelayCreation |
+                        System.Windows.Media.Imaging.BitmapCreateOptions.IgnoreColorProfile,
+                        System.Windows.Media.Imaging.BitmapCacheOption.None).Frames[0];
+                    pw = head.PixelWidth; ph = head.PixelHeight;
                 }
+                var src = new System.Windows.Media.Imaging.BitmapImage();
+                src.BeginInit();
+                src.CacheOption = System.Windows.Media.Imaging.BitmapCacheOption.OnLoad;
+                src.CreateOptions = System.Windows.Media.Imaging.BitmapCreateOptions.IgnoreColorProfile;
+                if (pw >= ph && pw > MaxSide) src.DecodePixelWidth = MaxSide;
+                else if (ph > pw && ph > MaxSide) src.DecodePixelHeight = MaxSide;
+                src.UriSource = new Uri(dlg.FileName);
+                src.EndInit();
                 src.Freeze();
                 byte[] pngBytes;
                 using (var ms = new System.IO.MemoryStream())

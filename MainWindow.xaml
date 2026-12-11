@@ -1803,7 +1803,7 @@
                                   PreviewMouseUp="PagePreviewPanel_PreviewMouseUp"
                                   MouseRightButtonUp="DocPaneBackground_RightClick"
                                   AllowDrop="True" Drop="DropZone_Drop" DragOver="DropZone_DragOver">
-                        <Border VerticalAlignment="Top" HorizontalAlignment="Center" Padding="12">
+                        <Border x:Name="PageContentPad" VerticalAlignment="Top" HorizontalAlignment="Center" Padding="12">
                             <!-- Override the window's Display/ClearType text mode for the zoomed
                                  document surface. Display + ClearType pixel-snaps and color-fringes
                                  when scaled, giving hard-edged text on annotations and form fields;

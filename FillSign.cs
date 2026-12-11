@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Windows;
 using System.Windows.Controls;
@@ -26,6 +26,7 @@ namespace StealthPDF
         private enum FillSignMode { Signature, Text }
         private FillSignMode _fillSignMode = FillSignMode.Signature;
         private bool _fillSignSizedForFill;
+        private double _fillSignPrevFontSize;
 
         private void ToolFillSign_Click(object sender, RoutedEventArgs e)
         {
@@ -108,6 +109,14 @@ namespace StealthPDF
             bar.Child = outer;
             host.Children.Add(bar);
             _fillSignBar = bar;
+
+            // Leave room under the last page so the bar never covers it (signature lines are often
+            // at the very bottom). Undone in ExitFillSign.
+            bar.SizeChanged += (_, _2) =>
+            {
+                if (_fillSignBar == bar)
+                    PageContentPad.Padding = new Thickness(12, 12, 12, 12 + bar.ActualHeight + bar.Margin.Bottom);
+            };
         }
 
         // True when the open PDF declares fillable form fields (an AcroForm with at least one field).

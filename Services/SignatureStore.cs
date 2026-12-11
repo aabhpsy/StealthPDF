@@ -37,8 +37,10 @@ namespace StealthPDF.Services
             catch { _items = []; }
         }
 
-        public void Persist()
+        /// <summary>Writes the kept signatures to disk. Returns false if the file could not be written.</summary>
+        public bool Persist()
         {
+            var tmp = _file + ".tmp";
             try
             {
                 System.IO.Directory.CreateDirectory(_dir);
@@ -46,18 +48,22 @@ namespace StealthPDF.Services
                 // move it into place so a crash mid-write can't leave a half-written signatures.json.
                 var keep = _items.Where(s => !s.SessionOnly).ToList();
                 var json = JsonSerializer.Serialize(keep, new JsonSerializerOptions { WriteIndented = true });
-                var tmp = _file + ".tmp";
                 System.IO.File.WriteAllText(tmp, json);
-                if (!System.IO.File.Exists(_file)) { System.IO.File.Move(tmp, _file); return; }
+                if (!System.IO.File.Exists(_file)) { System.IO.File.Move(tmp, _file); return true; }
                 try { System.IO.File.Replace(tmp, _file, null); }
-                catch (System.IO.IOException)
+                catch (Exception)
                 {
                     // Some drives (network shares, synced folders) refuse Replace; a plain copy still works.
                     System.IO.File.Copy(tmp, _file, overwrite: true);
-                    System.IO.File.Delete(tmp);
                 }
+                return true;
             }
-            catch { /* best effort */ }
+            catch { return false; }
+            finally
+            {
+                // Never leave a stray copy of the signatures behind.
+                try { if (System.IO.File.Exists(tmp)) System.IO.File.Delete(tmp); } catch { }
+            }
         }
 
         public void Add(SavedSignature sig) => _items.Add(sig);

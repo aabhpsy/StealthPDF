@@ -1,4 +1,4 @@
-using System.Windows;
+﻿using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 
@@ -25,7 +25,12 @@ namespace StealthPDF
                     SetStatus(Loc("Str_FS_Status_Signature"));
                     break;
                 case FillSignMode.Text:
-                    if (!_fillSignSizedForFill) { _textFontSize = 11; _fillSignSizedForFill = true; }
+                    if (!_fillSignSizedForFill)
+                    {
+                        _fillSignPrevFontSize = _textFontSize;
+                        _textFontSize = 11;
+                        _fillSignSizedForFill = true;
+                    }
                     SetTool(EditTool.Text);
                     if (_fillSignHint is not null) _fillSignHint.Text = Loc("Str_FS_Hint_Type");
                     SetStatus(Loc("Str_FS_Status_Type"));
@@ -55,6 +60,10 @@ namespace StealthPDF
             _fillSignBar = null;
             _fillSignHint = null;
             _fillSignModeButtons.Clear();
+            PageContentPad.Padding = new Thickness(12);
+            // Put back the user's usual text size, unless they picked a new one while here.
+            if (_fillSignSizedForFill && _textFontSize == 11 && _fillSignPrevFontSize > 0)
+                _textFontSize = _fillSignPrevFontSize;
             _fillSignSizedForFill = false;
             if (_signaturePopup is not null) HideSignaturePopup();
             if (_currentTool is EditTool.Signature or EditTool.Text) SetTool(EditTool.Select);
