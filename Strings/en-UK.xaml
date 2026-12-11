@@ -10,7 +10,7 @@
          ================================================================ -->
 
     <!-- Tools menu: recognise (British) vs recognize (US) -->
-    <sys:String x:Key="Str_Menu_Tools_Ocr">OCR (recognise text)</sys:String>
+    <sys:String x:Key="Str_Menu_Tools_Ocr">Recognise text (OCR)</sys:String>
 
     <!-- Colour (British) vs Color (US) -->
     <sys:String x:Key="Str_Stamp_Color">Colour</sys:String>

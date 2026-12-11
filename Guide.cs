@@ -20,18 +20,18 @@ namespace StealthPDF
             bool fromHere = owner is null || ReferenceEquals(owner, this);
             var topics = new List<GuideTopic>
             {
-                new("Open",      "", null, false, () => Open_Click(this, new RoutedEventArgs())),
-                new("Create",    "", null, false, () => CreateFromFiles_Click(this, new RoutedEventArgs())),
-                new("Scan",      "", null, false, () => Scan_Click(this, new RoutedEventArgs())),
-                new("FillSign",  "", null, true,  () => ToolFillSign_Click(this, new RoutedEventArgs())),
-                new("Annotate",  "", null, true,  () => SetTool(EditTool.Highlight)),
-                new("EditText",  "", null, true,  () => ToolEdit_Click(this, new RoutedEventArgs())),
+                new("Open",      "\uE8DA", null, false, () => Open_Click(this, new RoutedEventArgs())),
+                new("Create",    "\uE8A5", null, false, () => CreateFromFiles_Click(this, new RoutedEventArgs())),
+                new("Scan",      "\uE8FE", null, false, () => Scan_Click(this, new RoutedEventArgs())),
+                new("FillSign",  "\uE929", null, true,  () => { if (_fillSignBar is null) ToolFillSign_Click(this, new RoutedEventArgs()); }),
+                new("Annotate",  "\uE7E6", null, true,  () => SetTool(EditTool.Highlight)),
+                new("EditText",  "\uE70F", null, true,  () => ToolEdit_Click(this, new RoutedEventArgs())),
                 new("Stamp",     null, StampIconData, true, () => ToolStamp_Click(this, new RoutedEventArgs())),
-                new("Pages",     "", null, false, null),
-                new("Compress",  "", null, true,  () => Compress_Click(this, new RoutedEventArgs())),
-                new("Unlock",    "", null, true,  () => RemovePassword_Click(this, new RoutedEventArgs())),
-                new("Ocr",       "", null, true,  () => OcrPageToClipboard(PageList.SelectedIndex)),
-                new("Save",      "", null, true,  null),
+                new("Pages",     "\uE8E5", null, false, null),
+                new("Compress",  "\uF012", null, true,  () => Compress_Click(this, new RoutedEventArgs())),
+                new("Unlock",    "\uE785", null, true,  () => RemovePassword_Click(this, new RoutedEventArgs())),
+                new("Ocr",       "\uEE6F", null, true,  () => OcrPageToClipboard(PageList.SelectedIndex)),
+                new("Save",      "\uE74E", null, true,  null),
             };
             if (!fromHere) topics = topics.ConvertAll(t => t with { TryIt = null });
             var win = new GuideWindow(owner ?? this, topics, () => _doc is not null,

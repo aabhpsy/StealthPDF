@@ -1089,8 +1089,8 @@ namespace StealthPDF
         // ---------- Preview page stepper ----------
         private FrameworkElement BuildPageNav()
         {
-            _prevArrow = MakeNavArrow("î«", () => GoToPage(_pageIndex - 1));   // ChevronLeft
-            _nextArrow = MakeNavArrow("î¬", () => GoToPage(_pageIndex + 1));   // ChevronRight
+            _prevArrow = MakeNavArrow("\uE76B", () => GoToPage(_pageIndex - 1));   // ChevronLeft
+            _nextArrow = MakeNavArrow("\uE76C", () => GoToPage(_pageIndex + 1));   // ChevronRight
             _pageNavLabel = new TextBlock
             {
                 FontFamily = UiKit.UiFont, FontSize = 12,

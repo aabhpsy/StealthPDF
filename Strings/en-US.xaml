@@ -694,7 +694,6 @@ You can uninstall via Add/Remove Programs at any time.</sys:String>
     <sys:String x:Key="Str_Menu_Tools_OcrExtract">Save all text to a file…</sys:String>
     <sys:String x:Key="Str_Menu_Edit_FillSign">Fill &amp; Sign</sys:String>
     <sys:String x:Key="Str_Menu_Help_Guide">How to use StealthPDF</sys:String>
-    <sys:String x:Key="Str_TT_Help">How to use StealthPDF (F1)</sys:String>
     <sys:String x:Key="Str_Guide_Title">How to use StealthPDF</sys:String>
     <sys:String x:Key="Str_Guide_Intro">Pick a topic. Each one shows where the tool lives and how to use it. This guide works without internet.</sys:String>
     <sys:String x:Key="Str_Guide_Where">Where to find it</sys:String>
@@ -703,7 +702,6 @@ You can uninstall via Add/Remove Programs at any time.</sys:String>
     <sys:String x:Key="Str_Guide_TryIt">Try it now</sys:String>
     <sys:String x:Key="Str_Guide_OpenFirst">Open a PDF first to try this</sys:String>
     <sys:String x:Key="Str_Guide_Shortcuts">Keyboard shortcuts</sys:String>
-    <sys:String x:Key="Str_Guide_Close">Close</sys:String>
     <sys:String x:Key="Str_Guide_Open_Title">Open and read a PDF</sys:String>
     <sys:String x:Key="Str_Guide_Open_What">Open any PDF, move between pages and find words.</sys:String>
     <sys:String x:Key="Str_Guide_Open_Where">File &gt; Open, or the toolbar button shown here. You can also drag a PDF onto the window.</sys:String>
@@ -716,7 +714,7 @@ You can uninstall via Add/Remove Programs at any time.</sys:String>
     <sys:String x:Key="Str_Guide_Create_What">Turn pictures, text files and Office documents into one PDF.</sys:String>
     <sys:String x:Key="Str_Guide_Create_Where">File &gt; Create PDF from files…</sys:String>
     <sys:String x:Key="Str_Guide_Create_S1">Choose Create PDF from files.</sys:String>
-    <sys:String x:Key="Str_Guide_Create_S2">Pick one or more files. They go into the PDF in name order, so number them (1, 2, 3) if the order matters.</sys:String>
+    <sys:String x:Key="Str_Guide_Create_S2">Pick one or more files. They go into the PDF in name order, so number them 01, 02, 03 if the order matters.</sys:String>
     <sys:String x:Key="Str_Guide_Create_S3">Your new PDF opens in a tab. Save it with Ctrl+S when you're happy.</sys:String>
     <sys:String x:Key="Str_Guide_Create_Tip">Word, Excel and PowerPoint files need Microsoft Office or LibreOffice on this computer. Pictures and text files work on their own.</sys:String>
     <sys:String x:Key="Str_Guide_Scan_Title">Scan paper to PDF</sys:String>
@@ -749,7 +747,7 @@ You can uninstall via Add/Remove Programs at any time.</sys:String>
     <sys:String x:Key="Str_Guide_EditText_Where">Edit &gt; Edit Text, or the toolbar button shown here.</sys:String>
     <sys:String x:Key="Str_Guide_EditText_S1">Choose Edit Text.</sys:String>
     <sys:String x:Key="Str_Guide_EditText_S2">Click on the words you want to change.</sys:String>
-    <sys:String x:Key="Str_Guide_EditText_S3">Type your change, then click somewhere else to finish.</sys:String>
+    <sys:String x:Key="Str_Guide_EditText_S3">Type your change, then press Enter to keep it, or Esc to cancel.</sys:String>
     <sys:String x:Key="Str_Guide_EditText_Tip">This works best on PDFs made from documents. Scanned pages are pictures, so use Recognize text first if you need the words.</sys:String>
     <sys:String x:Key="Str_Guide_Stamp_Title">Stamp pages</sys:String>
     <sys:String x:Key="Str_Guide_Stamp_What">Add a seal with your name, signature and date, a watermark like DRAFT, or page numbers to many pages at once.</sys:String>
@@ -775,7 +773,7 @@ You can uninstall via Add/Remove Programs at any time.</sys:String>
     <sys:String x:Key="Str_Guide_Compress_S2">StealthPDF looks at the file first and tells you if it's already compressed.</sys:String>
     <sys:String x:Key="Str_Guide_Compress_S3">Pick how small you want it, from Light to Smallest.</sys:String>
     <sys:String x:Key="Str_Guide_Compress_S4">Choose where to save the smaller copy. Your original stays as it is.</sys:String>
-    <sys:String x:Key="Str_Guide_Compress_Tip">If a level can't make the file smaller, StealthPDF tries a stronger one. If nothing helps, it tells you and saves nothing. Tick "Also save a .zip copy" for sites that only take zip files.</sys:String>
+    <sys:String x:Key="Str_Guide_Compress_Tip">If a level can't make the file smaller, StealthPDF tries a stronger one. If nothing helps, it tells you and saves no new PDF. Tick "Also save a .zip copy" for sites that only take zip files.</sys:String>
     <sys:String x:Key="Str_Guide_Unlock_Title">Remove a password</sys:String>
     <sys:String x:Key="Str_Guide_Unlock_What">Save a copy of a locked PDF that opens, prints and uploads freely.</sys:String>
     <sys:String x:Key="Str_Guide_Unlock_Where">Tools &gt; Remove password…, or the toolbar button shown here.</sys:String>
@@ -797,7 +795,7 @@ You can uninstall via Add/Remove Programs at any time.</sys:String>
     <sys:String x:Key="Str_Guide_Save_S1">Press Ctrl+S to save over the file.</sys:String>
     <sys:String x:Key="Str_Guide_Save_S2">Press Ctrl+Shift+S to save a copy with a new name.</sys:String>
     <sys:String x:Key="Str_Guide_Save_S3">Choose Save Flattened PDF to turn every page into a picture, so nothing can be edited.</sys:String>
-    <sys:String x:Key="Str_Guide_Save_Tip">A dot on the tab means you have changes that aren't saved yet.</sys:String>
+    <sys:String x:Key="Str_Guide_Save_Tip">The Save button turns orange when you have changes that aren't saved yet. With several PDFs open, their tabs show a dot too.</sys:String>
     <sys:String x:Key="Str_Stamp_Intro">Turn on what you'd like to add to your pages. The preview on the left shows exactly how they'll look.</sys:String>
     <sys:String x:Key="Str_Stamp_DescCert">A seal with your name, signature and date, like a "received" or "seen by" stamp.</sys:String>
     <sys:String x:Key="Str_Stamp_DescWm">Faint text or a picture across the page, such as DRAFT or CONFIDENTIAL.</sys:String>
