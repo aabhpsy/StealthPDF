@@ -1136,7 +1136,7 @@
                             <MenuItem Header="{DynamicResource Str_Menu_Edit_Line}" Click="ToolLine_Click"/>
                             <MenuItem Header="{DynamicResource Str_Menu_Edit_Image}" Click="ToolImage_Click"/>
                             <MenuItem Header="{DynamicResource Str_Menu_Edit_Signature}" Click="ToolSignature_Click"/>
-                            <MenuItem Header="{DynamicResource Str_Menu_Edit_Stamp}" Click="ToolStamp_Click"/>
+                            <MenuItem Header="{DynamicResource Str_Menu_Edit_FillSign}" Click="ToolFillSign_Click"/>
                             <Separator/>
                             <MenuItem Header="{DynamicResource Str_Menu_Edit_ClearAnnot}" Click="ClearAllAnnotations_Click"/>
                         </MenuItem>
@@ -1148,15 +1148,20 @@
                             <MenuItem Header="{DynamicResource Str_Menu_View_ZoomOut}" Click="ZoomOut_Click"/>
                             <MenuItem Header="{DynamicResource Str_Menu_View_Search}" Click="Search_Click"/>
                             <Separator/>
-                            <MenuItem Header="{DynamicResource Str_Menu_View_Shortcuts}" Click="ShortcutHelp_Click"/>
                             <MenuItem Header="{DynamicResource Str_Menu_View_Settings}" Click="SettingsBtn_Click"/>
                         </MenuItem>
                         <MenuItem Header="{DynamicResource Str_Menu_Tools}" WindowChrome.IsHitTestVisibleInChrome="True">
-                            <MenuItem Header="{DynamicResource Str_Menu_Tools_Ocr}" Click="Ocr_Click"/>
-                            <MenuItem Header="{DynamicResource Str_Menu_Tools_OcrOptions}" Click="OcrMenu_Click"/>
                             <MenuItem Header="{DynamicResource Str_Menu_Tools_Compress}" Click="Compress_Click"/>
                             <MenuItem Header="{DynamicResource Str_Menu_Tools_Unlock}" Click="RemovePassword_Click"/>
-                            <MenuItem Header="{DynamicResource Str_Menu_Tools_Scan}" Click="Scan_Click"/>
+                            <Separator/>
+                            <MenuItem x:Name="MenuTools_Ocr" Header="{DynamicResource Str_Menu_Tools_Ocr}" SubmenuOpened="OcrToolsMenu_Opened">
+                                <MenuItem Header="{DynamicResource Str_Menu_Tools_OcrPage}" Click="Ocr_Click"/>
+                                <MenuItem Header="{DynamicResource Str_Menu_Tools_OcrRegion}" Click="OcrRegionMenu_Click"/>
+                                <Separator/>
+                                <MenuItem Header="{DynamicResource Str_Menu_Tools_OcrSearchable}" Click="OcrSearchableMenu_Click"/>
+                                <MenuItem Header="{DynamicResource Str_Menu_Tools_OcrExtract}" Click="OcrExtractMenu_Click"/>
+                                <Separator x:Name="MenuTools_OcrLangSep"/>
+                            </MenuItem>
                             <Separator/>
                             <MenuItem Header="{DynamicResource Str_Menu_Tools_Merge}" Click="Merge_Click"/>
                             <MenuItem Header="{DynamicResource Str_Menu_Tools_Split}" Click="Split_Click"/>
@@ -1167,6 +1172,9 @@
                             <MenuItem Header="{DynamicResource Str_Menu_Tools_StampDefaults}" Click="StampDefaults_Click"/>
                         </MenuItem>
                         <MenuItem Header="{DynamicResource Str_Menu_Help}" WindowChrome.IsHitTestVisibleInChrome="True">
+                            <MenuItem Header="{DynamicResource Str_Menu_Help_Guide}" InputGestureText="F1" Click="Guide_Click"/>
+                            <MenuItem Header="{DynamicResource Str_Menu_View_Shortcuts}" InputGestureText="Ctrl+?" Click="ShortcutHelp_Click"/>
+                            <Separator/>
                             <MenuItem Header="{DynamicResource Str_Menu_Help_About}" Click="AboutMenu_Click"/>
                             <MenuItem Header="{DynamicResource Str_Menu_Help_Online}" Click="OnlineHelp_Click"/>
                         </MenuItem>
@@ -2565,7 +2573,7 @@
 
                             <TextBlock Text="{DynamicResource Str_KS_Help}" Foreground="{DynamicResource Accent}"
                                        FontFamily="{DynamicResource UiFont}" FontSize="11" FontWeight="SemiBold" Margin="0,12,0,4"/>
-                            <DockPanel Margin="0,0,0,4"><TextBlock Text="F1 / Ctrl+?" FontFamily="{DynamicResource UiFont}" FontSize="12" Foreground="{DynamicResource TextSecondary}" Width="120"/><TextBlock Text="{DynamicResource Str_KS_ThisList}" FontSize="{DynamicResource Str_KS_FontSize}" Foreground="{DynamicResource TextPrimary}"/></DockPanel>
+                            <DockPanel Margin="0,0,0,4"><TextBlock Text="Ctrl+?" FontFamily="{DynamicResource UiFont}" FontSize="12" Foreground="{DynamicResource TextSecondary}" Width="120"/><TextBlock Text="{DynamicResource Str_KS_ThisList}" FontSize="{DynamicResource Str_KS_FontSize}" Foreground="{DynamicResource TextPrimary}"/></DockPanel>
                             <DockPanel Margin="0,0,0,0"><TextBlock Text="F2" FontFamily="{DynamicResource UiFont}" FontSize="12" Foreground="{DynamicResource TextSecondary}" Width="120"/><TextBlock Text="{DynamicResource Str_KS_About}" FontSize="{DynamicResource Str_KS_FontSize}" Foreground="{DynamicResource TextPrimary}"/></DockPanel>
                         </StackPanel>
 

@@ -110,9 +110,9 @@ namespace StealthPDF
             }
             else if (e.Key == Key.F1)
             {
-                // Toggle the shortcuts overlay (conventional Help key, alongside Ctrl+?).
+                // F1 opens the offline how-to guide (the conventional Help key). Ctrl+? keeps the shortcut list.
                 if (ShortcutOverlay.Visibility == Visibility.Visible) FadeOverlayOut(ShortcutOverlay);
-                else FadeOverlayIn(ShortcutOverlay);
+                OpenGuide();
                 e.Handled = true;
             }
             else if (e.Key == Key.F2)
