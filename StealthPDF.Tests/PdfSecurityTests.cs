@@ -1,3 +1,4 @@
+using System.IO;
 using PdfSharpCore.Drawing;
 using PdfSharpCore.Pdf;
 using StealthPDF.Services;
