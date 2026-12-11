@@ -172,7 +172,7 @@ namespace StealthPDF
                 }
             };
             // Expand the first enabled section (or the first section if none are enabled yet) so the
-            // sidebar starts compact â€” one body visible â€” instead of all three overflowing the window.
+            // sidebar starts compact — one body visible — instead of all three overflowing the window.
             var firstOn = _certEnable.IsChecked == true ? _certBody
                         : _wmEnable.IsChecked   == true ? _wmBody
                         : _numEnable.IsChecked   == true ? _numBody
@@ -196,6 +196,15 @@ namespace StealthPDF
 
             // Docked footer: Reset all link above a right-aligned Cancel / Apply row. Right inset keeps the
             var stack = new StackPanel();
+            // A plain-language line up top so it's clear what this window does before any setting is touched.
+            stack.Children.Add(new TextBlock
+            {
+                Text = S("Str_Stamp_Intro"),
+                TextWrapping = TextWrapping.Wrap,
+                FontSize = 12,
+                Margin = new Thickness(0, 4, 12, 4),
+                Foreground = UiKit.Brush("TextSecondary")
+            });
             stack.Children.Add(BuildCertificationSection());
             stack.Children.Add(Divider());
             stack.Children.Add(BuildWatermarkSection());
@@ -203,9 +212,14 @@ namespace StealthPDF
             stack.Children.Add(BuildNumbersSection());
             // buttons off the reserved scrollbar gutter.
             var bottom = new StackPanel { Margin = new Thickness(0, 10, 12, 0) };
+            var linkRow = new DockPanel { Margin = new Thickness(0, 0, 0, 8) };
             var resetLink = UiKit.LinkLabel(S("Str_Tf_ResetAll"), ResetAll);
-            resetLink.Margin = new Thickness(0, 0, 0, 8);
-            bottom.Children.Add(resetLink);
+            DockPanel.SetDock(resetLink, Dock.Left);
+            linkRow.Children.Add(resetLink);
+            var helpLink = UiKit.LinkLabel(S("Str_Stamp_HowTo"), () => _owner.OpenGuide("Stamp", this));
+            helpLink.HorizontalAlignment = HorizontalAlignment.Right;
+            linkRow.Children.Add(helpLink);
+            bottom.Children.Add(linkRow);
             var actionRow = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
             var cancelBtn = UiKit.Make(S("Str_Tf_Cancel"), false);
             cancelBtn.Click += (_, _2) => { Applied = false; Close(); };
@@ -298,6 +312,7 @@ namespace StealthPDF
             _numEnable = SectionToggle(S("Str_Stamp_SecNumbers"), _spec.NumbersEnabled);
             _numEnable.Checked   += (_, _2) => { UpdateEnabledStates(); Schedule(); };
             wrap.Children.Add(SectionHeaderRow(_numEnable, _numBody, out _numChevron));
+            wrap.Children.Add(SectionDescription(S("Str_Stamp_DescNumbers")));
             _numEnable.Unchecked += (_, _2) => { UpdateEnabledStates(); Schedule(); };
 
             _numBody.Children.Add(UiKit.GroupLabel(S("Str_Stamp_StartAt")));
@@ -352,6 +367,7 @@ namespace StealthPDF
             _certEnable = SectionToggle(S("Str_Stamp_SecCert"), _spec.CertEnabled);
             _certEnable.Checked   += (_, _2) => { UpdateEnabledStates(); Schedule(); };
             wrap.Children.Add(SectionHeaderRow(_certEnable, _certBody, out _certChevron));
+            wrap.Children.Add(SectionDescription(S("Str_Stamp_DescCert")));
             _certEnable.Unchecked += (_, _2) => { UpdateEnabledStates(); Schedule(); };
 
             // (d) Preset dropdown + Save / Rename / Delete, at the top of the section so it seeds everything below.
@@ -741,6 +757,7 @@ namespace StealthPDF
             _wmEnable = SectionToggle(S("Str_Stamp_SecWatermark"), _spec.WmEnabled);
             _wmEnable.Checked   += (_, _2) => { UpdateEnabledStates(); Schedule(); };
             wrap.Children.Add(SectionHeaderRow(_wmEnable, _wmBody, out _wmChevron));
+            wrap.Children.Add(SectionDescription(S("Str_Stamp_DescWm")));
             _wmEnable.Unchecked += (_, _2) => { UpdateEnabledStates(); Schedule(); };
 
             // Type: text vs image (clean UiKit radios line up with the section content directly).
@@ -810,6 +827,16 @@ namespace StealthPDF
         }
 
         // ---------- shared builders ----------
+
+        // One short line under a section header saying what that stamp is, visible even when collapsed.
+        private static TextBlock SectionDescription(string text) => new()
+        {
+            Text = text,
+            TextWrapping = TextWrapping.Wrap,
+            FontSize = 11.5,
+            Margin = new Thickness(38, 0, 12, 2),
+            Foreground = UiKit.Brush("TextSecondary")
+        };
         private CheckBox SectionToggle(string text, bool on)
         {
             var cb = UiKit.CheckBox(text);
@@ -822,7 +849,7 @@ namespace StealthPDF
 
         // Collapsible section header with accordion behaviour. The whole header row (chevron + enable
         // checkbox) is clickable to expand this section and collapse the others. The enable checkbox only
-        // controls whether the stamp is applied/previewed â€” NOT the section's expansion â€” so you can
+        // controls whether the stamp is applied/previewed — NOT the section's expansion — so you can
         // configure any tool before turning it on, and all three never overflow the sidebar at once.
         private FrameworkElement SectionHeaderRow(CheckBox enable, StackPanel body, out TextBlock chevron)
         {
@@ -843,10 +870,9 @@ namespace StealthPDF
             // Clicking it expands this section and collapses the others.
             var chevronBtn = new Button
             {
-                Content = "â–¸",
+                Content = "▸",
                 FontSize = 15,
                 FontWeight = FontWeights.Bold,
-                Foreground = Brushes.White,
                 Width = 22,
                 Height = 22,
                 Padding = new Thickness(0),
@@ -857,11 +883,13 @@ namespace StealthPDF
                 VerticalAlignment = VerticalAlignment.Center,
                 Focusable = false
             };
+            // Follows the theme (it was hard-coded white, which vanished on the light theme).
+            chevronBtn.SetResourceReference(Control.ForegroundProperty, "TextPrimary");
             chevronBtn.Click += (_, _2) => ExpandSection(body);
 
-            // The chevron text is tracked for expand/collapse state (â–¾ vs â–¸).
+            // The chevron text is tracked for expand/collapse state (▾ vs ▸).
             // Since the Button's Content is a string, we update it via the ExpandSection loop.
-            chevron = new TextBlock(); // placeholder; ExpandSection writes â–¾/â–¸ to chevron.Text â€” but since
+            chevron = new TextBlock(); // placeholder; ExpandSection writes ▾/▸ to chevron.Text — but since
             // the real chevron is a Button, store a reference so ExpandSection can update the Button's Content.
             // We'll use a closure: ExpandSection will update chevronBtn.Content instead.
             // But ExpandSection writes to chevron.Text. So instead, we keep the TextBlock as a hidden ref and
@@ -902,10 +930,10 @@ namespace StealthPDF
             {
                 bool isTarget = ReferenceEquals(body, target);
                 body.Visibility = isTarget ? Visibility.Visible : Visibility.Collapsed;
-                chev.Text = isTarget ? "â–¾" : "â–¸";
+                chev.Text = isTarget ? "▾" : "▸";
                 // Also update the Button chevron if one exists for this section.
                 if (_sectionChevronBtns != null && _sectionChevronBtns.TryGetValue(body, out var btn))
-                    btn.Content = isTarget ? "â–¾" : "â–¸";
+                    btn.Content = isTarget ? "▾" : "▸";
             }
         }
         // A slider paired with a small numeric input box (two-way synced), e.g. font size.
@@ -1000,7 +1028,7 @@ namespace StealthPDF
             if (_wmImagePanel != null) _wmImagePanel.Visibility = _wmImageRadio.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
             // Nothing to apply unless at least one section is enabled.
             if (_applyBtn != null) _applyBtn.IsEnabled = _numEnable.IsChecked == true || _wmEnable.IsChecked == true || _certEnable.IsChecked == true;
-            // NOTE: section bodies are left editable regardless of their enable checkbox â€” you can configure
+            // NOTE: section bodies are left editable regardless of their enable checkbox — you can configure
             // a stamp before turning it on. Visibility is governed by the accordion (ExpandSection), not here.
         }
 
@@ -1061,8 +1089,8 @@ namespace StealthPDF
         // ---------- Preview page stepper ----------
         private FrameworkElement BuildPageNav()
         {
-            _prevArrow = MakeNavArrow("î«", () => GoToPage(_pageIndex - 1));   // ChevronLeft
-            _nextArrow = MakeNavArrow("î¬", () => GoToPage(_pageIndex + 1));   // ChevronRight
+            _prevArrow = MakeNavArrow("\uE76B", () => GoToPage(_pageIndex - 1));   // ChevronLeft
+            _nextArrow = MakeNavArrow("\uE76C", () => GoToPage(_pageIndex + 1));   // ChevronRight
             _pageNavLabel = new TextBlock
             {
                 FontFamily = UiKit.UiFont, FontSize = 12,
