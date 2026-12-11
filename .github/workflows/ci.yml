@@ -9,11 +9,31 @@ name: CI
 # fetch. The TWAIN helper (x86) is built by the main project's
 # CopyTwainHelperOutput target during the app build.
 
+# Only on PRs into main and pushes to main, and not when a change touches only docs, the website or
+# the packaging/release workflows, so Windows runner minutes go to changes that can break the build.
 on:
   pull_request:
     branches: [ main ]
+    paths-ignore:
+      - '**.md'
+      - 'pdf-landing/**'
+      - 'choco/**'
+      - 'LICENSE'
+      - '.github/workflows/release.yml'
+      - '.github/workflows/winget-release.yml'
+      - '.github/workflows/chocolatey-release.yml'
+      - '.github/workflows/screenshots.yml'
   push:
     branches: [ main ]
+    paths-ignore:
+      - '**.md'
+      - 'pdf-landing/**'
+      - 'choco/**'
+      - 'LICENSE'
+      - '.github/workflows/release.yml'
+      - '.github/workflows/winget-release.yml'
+      - '.github/workflows/chocolatey-release.yml'
+      - '.github/workflows/screenshots.yml'
   workflow_dispatch:
 
 # Cancel an in-progress run when the same PR/branch is pushed again.
@@ -28,6 +48,7 @@ jobs:
   build-and-test:
     name: Build & test (net48, Windows)
     runs-on: windows-latest
+    timeout-minutes: 25
 
     steps:
       - name: Checkout

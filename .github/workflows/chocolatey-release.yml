@@ -12,10 +12,16 @@ on:
 jobs:
   push:
     runs-on: windows-latest
+    timeout-minutes: 15
+    env:
+      # Skips the work when the secret has not been added yet, instead of failing on every release.
+      HAS_CHOCO_KEY: ${{ secrets.CHOCOLATEY_API_KEY != '' }}
     steps:
       - uses: actions/checkout@v4
+        if: env.HAS_CHOCO_KEY == 'true'
 
       - name: Build and push Chocolatey package
+        if: env.HAS_CHOCO_KEY == 'true'
         shell: pwsh
         env:
           CHOCO_API_KEY: ${{ secrets.CHOCOLATEY_API_KEY }}

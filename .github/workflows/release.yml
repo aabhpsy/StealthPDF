@@ -38,6 +38,7 @@ jobs:
   package:
     name: Build, sign and package (Windows)
     runs-on: windows-latest
+    timeout-minutes: 40
 
     steps:
       # Full history: bundle-source.ps1 uses `git ls-files` to build the source archive,

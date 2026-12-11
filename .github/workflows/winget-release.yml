@@ -12,8 +12,13 @@ on:
 jobs:
   submit:
     runs-on: windows-latest
+    timeout-minutes: 15
+    env:
+      # Skips the work when the secret has not been added yet, instead of failing on every release.
+      HAS_WINGET_TOKEN: ${{ secrets.WINGET_TOKEN != '' }}
     steps:
       - name: Install Komac
+        if: env.HAS_WINGET_TOKEN == 'true'
         run: |
           $tag = (Invoke-RestMethod "https://api.github.com/repos/russellbanks/Komac/releases/latest").tag_name
           $ver = $tag.TrimStart('v')
@@ -23,6 +28,7 @@ jobs:
         shell: pwsh
 
       - name: Submit to WinGet
+        if: env.HAS_WINGET_TOKEN == 'true'
         run: |
           $releaseTag = if ("${{ github.event_name }}" -eq "workflow_dispatch") { "${{ github.event.inputs.tag }}" } else { "${{ github.event.release.tag_name }}" }
           $version = $releaseTag.TrimStart('v')

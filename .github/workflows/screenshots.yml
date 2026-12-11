@@ -15,10 +15,15 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: screenshots-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   screenshots:
     name: App screenshots (Windows)
     runs-on: windows-latest
+    timeout-minutes: 25
 
     steps:
       - name: Checkout
@@ -28,6 +33,14 @@ jobs:
         uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '8.0.x'
+
+      - name: Cache NuGet packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj') }}
+          restore-keys: |
+            nuget-${{ runner.os }}-
 
       - name: Build app (Release)
         run: |
@@ -74,53 +87,82 @@ jobs:
         shell: pwsh
         run: |
           Add-Type -AssemblyName System.Drawing
+          Add-Type -AssemblyName System.Windows.Forms
           Add-Type @'
           using System;
+          using System.Collections.Generic;
           using System.Runtime.InteropServices;
+          using System.Text;
           public static class Win {
             [StructLayout(LayoutKind.Sequential)] public struct RECT { public int Left, Top, Right, Bottom; }
+            public delegate bool EnumProc(IntPtr h, IntPtr p);
+            [DllImport("user32.dll")] public static extern bool EnumWindows(EnumProc cb, IntPtr p);
+            [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+            [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
+            [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetWindowText(IntPtr h, StringBuilder s, int n);
             [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
             [DllImport("user32.dll")] public static extern bool MoveWindow(IntPtr h, int x, int y, int w, int ht, bool repaint);
             [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
             [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
+            public static List<string> Describe(uint pid, out IntPtr best) {
+              var list = new List<string>(); IntPtr found = IntPtr.Zero; int bestArea = 0;
+              EnumWindows((h, p) => {
+                uint wp; GetWindowThreadProcessId(h, out wp);
+                if (wp != pid) return true;
+                var sb = new StringBuilder(256); GetWindowText(h, sb, 256);
+                RECT r; GetWindowRect(h, out r); int area = (r.Right - r.Left) * (r.Bottom - r.Top);
+                bool vis = IsWindowVisible(h);
+                list.Add(string.Format("{0} visible={1} '{2}' {3}x{4}", h, vis, sb, r.Right - r.Left, r.Bottom - r.Top));
+                if (vis && area > bestArea) { bestArea = area; found = h; }
+                return true; }, IntPtr.Zero);
+              best = found; return list; }
           }
           '@
           [void][Win]::SetProcessDPIAware()
+          Write-Host "Interactive: $([Environment]::UserInteractive)  Session: $((Get-Process -Id $PID).SessionId)  Screen: $([System.Windows.Forms.Screen]::PrimaryScreen.Bounds)"
           $exe = Resolve-Path 'bin\Release\net48\StealthPDF.exe'
           $pdf = Resolve-Path 'shots\sample.pdf'
           $key = 'HKCU:\Software\StealthPDF\Settings'
           New-Item -Force -Path $key | Out-Null
           $failed = $false
 
+          function Save-Shot([int]$x, [int]$y, [int]$w, [int]$h, [string]$name) {
+            $bmp = New-Object System.Drawing.Bitmap $w, $h
+            $g = [System.Drawing.Graphics]::FromImage($bmp)
+            $g.CopyFromScreen($x, $y, 0, 0, $bmp.Size)
+            $bmp.Save("$PWD\shots\$name.png", [System.Drawing.Imaging.ImageFormat]::Png)
+            $g.Dispose(); $bmp.Dispose()
+          }
+
           foreach ($theme in 'Light', 'Dark') {
+            Get-Process StealthPDF -ErrorAction SilentlyContinue | Stop-Process -Force
+            Start-Sleep -Seconds 1
             Set-ItemProperty -Path $key -Name Theme -Value $theme
             $proc = Start-Process -FilePath $exe -ArgumentList "`"$pdf`"" -PassThru
             $h = [IntPtr]::Zero
-            for ($i = 0; $i -lt 60 -and $h -eq [IntPtr]::Zero; $i++) {
-              Start-Sleep -Milliseconds 500
+            for ($i = 0; $i -lt 90 -and $h -eq [IntPtr]::Zero; $i++) {
+              Start-Sleep -Seconds 1
               if ($proc.HasExited) { break }
-              $proc.Refresh(); $h = $proc.MainWindowHandle
+              $wins = [Win]::Describe([uint32]$proc.Id, [ref]$h)
+              if ($h -ne [IntPtr]::Zero -and $i -lt 3) { $h = [IntPtr]::Zero }   # give it a moment to finish laying out
             }
+            Write-Host "--- $theme theme, after $i s, exited=$($proc.HasExited)"
+            if (-not $proc.HasExited) { [Win]::Describe([uint32]$proc.Id, [ref]$h) | ForEach-Object { Write-Host "  window $_" } }
             if ($h -eq [IntPtr]::Zero) {
-              Write-Host "::error::StealthPDF did not show a window in the $theme theme (exited: $($proc.HasExited))"
+              Write-Host "::error::StealthPDF showed no visible window in the $theme theme (exited: $($proc.HasExited), exit code: $(if ($proc.HasExited) { $proc.ExitCode }))"
+              $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+              Save-Shot $b.X $b.Y $b.Width $b.Height "desktop-$($theme.ToLower())"
               $failed = $true; continue
             }
             [void][Win]::MoveWindow($h, 0, 0, 1280, 800, $true)
             [void][Win]::SetForegroundWindow($h)
             Start-Sleep -Seconds 6   # let the first page and thumbnails render
-
             $r = New-Object Win+RECT
             [void][Win]::GetWindowRect($h, [ref]$r)
-            $w = $r.Right - $r.Left; $ht = $r.Bottom - $r.Top
-            $bmp = New-Object System.Drawing.Bitmap $w, $ht
-            $g = [System.Drawing.Graphics]::FromImage($bmp)
-            $g.CopyFromScreen($r.Left, $r.Top, 0, 0, $bmp.Size)
-            $bmp.Save("$PWD\shots\main-$($theme.ToLower()).png", [System.Drawing.Imaging.ImageFormat]::Png)
-            $g.Dispose(); $bmp.Dispose()
-
+            Save-Shot $r.Left $r.Top ($r.Right - $r.Left) ($r.Bottom - $r.Top) "main-$($theme.ToLower())"
             if ($proc.HasExited) { Write-Host "::error::StealthPDF exited while open in the $theme theme"; $failed = $true }
-            else { Stop-Process -Id $proc.Id -Force; Start-Sleep -Seconds 2 }
           }
+          Get-Process StealthPDF -ErrorAction SilentlyContinue | Stop-Process -Force
           if ($failed) { exit 1 }
 
       - name: Collect crash logs
@@ -128,7 +170,30 @@ jobs:
         shell: pwsh
         run: |
           $logs = Join-Path $env:LOCALAPPDATA 'StealthPDF\Logs'
-          if (Test-Path $logs) { Copy-Item -Recurse $logs shots\logs }
+          if (Test-Path $logs) {
+            Copy-Item -Recurse $logs shots\logs
+            Get-ChildItem $logs -File | ForEach-Object { Write-Host "=== $($_.Name)"; Get-Content $_.FullName -TotalCount 80 }
+          }
+
+      # Temporary: print each screenshot as base64 JPEG in the log, for review from places that
+      # cannot download artifacts. Remove before merging.
+      - name: Print screenshots to the log (temporary)
+        if: always()
+        shell: pwsh
+        run: |
+          Add-Type -AssemblyName System.Drawing
+          $codec = [System.Drawing.Imaging.ImageCodecInfo]::GetImageEncoders() | Where-Object MimeType -eq 'image/jpeg'
+          $ep = New-Object System.Drawing.Imaging.EncoderParameters 1
+          $ep.Param[0] = New-Object System.Drawing.Imaging.EncoderParameter ([System.Drawing.Imaging.Encoder]::Quality), 80L
+          Get-ChildItem shots -Filter *.png | ForEach-Object {
+            $img = [System.Drawing.Image]::FromFile($_.FullName)
+            $ms = New-Object System.IO.MemoryStream
+            $img.Save($ms, $codec, $ep); $img.Dispose()
+            $b64 = [Convert]::ToBase64String($ms.ToArray())
+            Write-Host "SHOT-BEGIN $($_.BaseName)"
+            for ($i = 0; $i -lt $b64.Length; $i += 4000) { Write-Host $b64.Substring($i, [Math]::Min(4000, $b64.Length - $i)) }
+            Write-Host "SHOT-END $($_.BaseName)"
+          }
 
       - name: Upload screenshots
         if: always()
