@@ -200,13 +200,13 @@ namespace StealthPDF
                             sel.Remove(code);
                         }
                         SetSelectedOcrLanguages(sel);
-                        SetStatus($"OCR language: {string.Join("+", sel)}");
+                        SetStatus(LocF("Str_Ocr_StatusLang", string.Join("+", sel)));
                     };
                     root.Items.Add(item);
                 }
                 else
                 {
-                    var item = new MenuItem { Header = LangHeader(name, code, hqPref ? "(download HQ)" : "(download)") };
+                    var item = new MenuItem { Header = LangHeader(name, code, Loc(hqPref ? "Str_Ocr_DownloadSuffixHq" : "Str_Ocr_DownloadSuffix")) };
                     item.Click += (_, _) => DownloadOcrLanguage(code, name);
                     root.Items.Add(item);
                 }
@@ -217,7 +217,7 @@ namespace StealthPDF
             root.Items.Add(new Separator());
             var hq = new MenuItem
             {
-                Header = "Use High Quality Models",
+                Header = Loc("Str_Ocr_HighQuality"),
                 IsChecked = hqPref,
             };
             // Closes the menu on click (no StaysOpenOnClick) so it reopens with a refreshed checkmark and
@@ -237,33 +237,33 @@ namespace StealthPDF
         private async void DownloadOcrLanguage(string code, string name)
         {
             var ct = BeginCancellableOp("language download");
-            var busy = ShowBusyOverlay($"Downloading {name} language data...");
+            var busy = ShowBusyOverlay(LocF("Str_Ocr_BusyDownloadLang", name));
             string tessDir = OcrNativeBootstrap.EnsureLanguageData();
             string dest = Path.Combine(tessDir, code + ".traineddata");
             try
             {
                 using var http = MakeDownloadClient();
-                await DownloadTrainedDataAsync(http, LanguageDataUrl(code), dest, $"Downloading {name}...", busy, ct);
+                await DownloadTrainedDataAsync(http, LanguageDataUrl(code), dest, LocF("Str_Ocr_BusyDownloading", name), busy, ct);
                 MarkLanguageHq(code, OcrHighQuality);
 
                 var sel = GetSelectedOcrLanguages();
                 if (!sel.Contains(code)) { sel.Add(code); SetSelectedOcrLanguages(sel); }
                 HideBusyOverlay(busy);
-                SetStatus($"{name} installed - OCR language: {string.Join("+", GetSelectedOcrLanguages())}");
+                SetStatus(LocF("Str_Ocr_Installed", name, string.Join("+", GetSelectedOcrLanguages())));
             }
             catch (OperationCanceledException)
             {
                 HideBusyOverlay(busy);
                 TryDeleteFile(dest + ".part");
-                if (ct.IsCancellationRequested) SetStatus($"{name} download cancelled");
-                else StealthDialog.Show(this, $"Downloading {name} timed out. Check your connection and try again.",
+                if (ct.IsCancellationRequested) SetStatus(LocF("Str_Ocr_DownloadCancelled", name));
+                else StealthDialog.Show(this, LocF("Str_Ocr_DownloadTimeout", name),
                     "StealthPDF", MessageBoxButton.OK, MessageBoxImage.Error);
             }
             catch (Exception ex)
             {
                 HideBusyOverlay(busy);
                 TryDeleteFile(dest + ".part");
-                StealthDialog.Show(this, $"Could not download {name} language data:\n{ex.Message}", "StealthPDF",
+                StealthDialog.Show(this, LocF("Str_Ocr_DownloadFailed", name, ex.Message), "StealthPDF",
                     MessageBoxButton.OK, MessageBoxImage.Error);
             }
             finally
@@ -292,13 +292,13 @@ namespace StealthPDF
                 bool anyInstalled = false;
                 foreach (var c in GetSelectedOcrLanguages()) if (IsLanguageInstalled(c)) { anyInstalled = true; break; }
                 SetStatus(anyInstalled
-                    ? "All selected languages are already high quality"
-                    : "High quality models will be used the next time you run OCR");
+                    ? Loc("Str_Ocr_HqAlready")
+                    : Loc("Str_Ocr_HqNextTime"));
                 return;
             }
 
             var ct = BeginCancellableOp("language download");
-            var busy = ShowBusyOverlay("Downloading high quality language models...");
+            var busy = ShowBusyOverlay(Loc("Str_Ocr_BusyHq"));
             string tessDir = OcrNativeBootstrap.EnsureLanguageData();
             var failed = new List<string>();
             try
@@ -314,21 +314,21 @@ namespace StealthPDF
                     string url = $"https://raw.githubusercontent.com/tesseract-ocr/tessdata_best/main/{code}.traineddata";
                     try
                     {
-                        await DownloadTrainedDataAsync(http, url, dest, $"Downloading {name} (HQ) - {i} of {toDownload.Count} -", busy, ct);
+                        await DownloadTrainedDataAsync(http, url, dest, LocF("Str_Ocr_BusyHqStep", name, i, toDownload.Count), busy, ct);
                         MarkLanguageHq(code, true);
                     }
                     catch (OperationCanceledException) when (ct.IsCancellationRequested) { break; }
                     catch { failed.Add(name); TryDeleteFile(dest + ".part"); }
                 }
                 HideBusyOverlay(busy);
-                if (ct.IsCancellationRequested) SetStatus("High quality download cancelled");
-                else if (failed.Count > 0) SetStatus($"High quality models installed; failed: {string.Join(", ", failed)}");
-                else SetStatus($"High quality models installed for: {string.Join("+", toDownload)}");
+                if (ct.IsCancellationRequested) SetStatus(Loc("Str_Ocr_HqCancelled"));
+                else if (failed.Count > 0) SetStatus(LocF("Str_Ocr_HqPartial", string.Join(", ", failed)));
+                else SetStatus(LocF("Str_Ocr_HqDone", string.Join("+", toDownload)));
             }
             catch (Exception ex)
             {
                 HideBusyOverlay(busy);
-                StealthDialog.Show(this, $"High quality download failed:\n{ex.Message}", "StealthPDF",
+                StealthDialog.Show(this, LocF("Str_Ocr_HqFailed", ex.Message), "StealthPDF",
                     MessageBoxButton.OK, MessageBoxImage.Error);
             }
             finally
@@ -369,8 +369,8 @@ namespace StealthPDF
                     read += n;
                     double mb = read / 1048576.0;
                     SetBusyMessage(busy, total.HasValue
-                        ? $"{label} {mb:F1} / {total.Value / 1048576.0:F1} MB  (Esc to cancel)"
-                        : $"{label} {mb:F1} MB  (Esc to cancel)");
+                        ? LocF("Str_Ocr_ProgressMbOf", label, mb, total.Value / 1048576.0)
+                        : LocF("Str_Ocr_ProgressMb", label, mb));
                 }
             }
             if (File.Exists(destFile)) File.Delete(destFile);
@@ -382,9 +382,9 @@ namespace StealthPDF
             try { if (File.Exists(path)) File.Delete(path); } catch { /* best-effort cleanup */ }
         }
 
-        // Ensures the language models OCR is about to use are present on disk. Nothing is bundled, so on the
-        // first OCR (or after the user adds a new language) the model is downloaded here, behind a heads-up
-        // dialog. Returns true only when every required model is installed and OCR may proceed.
+        // Ensures the language models OCR is about to use are present on disk. English and Nepali ship with
+        // the app; any other selected language (or a high quality model) is downloaded here on first use,
+        // behind a heads-up dialog. Returns true only when every required model is installed and OCR may proceed.
         private async Task<bool> EnsureOcrModelsReadyAsync()
         {
             // Desired languages from the persisted setting (default English), regardless of install state.
@@ -398,13 +398,12 @@ namespace StealthPDF
 
             string names = string.Join(", ", missing.ConvertAll(NameForCode));
             var choice = StealthDialog.Show(this,
-                $"A language model ({names}) will be downloaded now so OCR can run.\n\n" +
-                "You can add more languages or switch to higher quality models any time from the OCR menu.",
+                LocF("Str_Ocr_FirstDownload", names),
                 "StealthPDF", MessageBoxButton.OKCancel, MessageBoxImage.Information);
             if (choice != MessageBoxResult.OK) return false;
 
             var ct = BeginCancellableOp("language download");
-            var busy = ShowBusyOverlay("Downloading language model...");
+            var busy = ShowBusyOverlay(Loc("Str_Ocr_BusyModel"));
             try
             {
                 string tessDir = OcrNativeBootstrap.EnsureLanguageData();
@@ -415,7 +414,7 @@ namespace StealthPDF
                     string name = NameForCode(code);
                     string dest = Path.Combine(tessDir, code + ".traineddata");
                     await DownloadTrainedDataAsync(http, LanguageDataUrl(code), dest,
-                        missing.Count == 1 ? $"Downloading {name}..." : $"Downloading {name} - {i + 1} of {missing.Count} -",
+                        missing.Count == 1 ? LocF("Str_Ocr_BusyDownloading", name) : LocF("Str_Ocr_BusyStep", name, i + 1, missing.Count),
                         busy, ct);
                     MarkLanguageHq(code, OcrHighQuality);
                     if (ct.IsCancellationRequested) return false;
@@ -425,12 +424,12 @@ namespace StealthPDF
             }
             catch (OperationCanceledException)
             {
-                SetStatus("Language download cancelled");
+                SetStatus(Loc("Str_Ocr_LangCancelled"));
                 return false;
             }
             catch (Exception ex)
             {
-                StealthDialog.Show(this, $"Could not download the language model:\n{ex.Message}",
+                StealthDialog.Show(this, LocF("Str_Ocr_ModelFailed", ex.Message),
                     "StealthPDF", MessageBoxButton.OK, MessageBoxImage.Error);
                 return false;
             }
@@ -446,7 +445,7 @@ namespace StealthPDF
         // busy overlay; everything touching the clipboard/UI happens back on the UI thread.
         private async void OcrPageToClipboard(int pageIdx)
         {
-            if (_doc is null || _currentFile is null) { StealthDialog.Show(this, "Open a PDF first."); return; }
+            if (_doc is null || _currentFile is null) { StealthDialog.Show(this, Loc("Str_Ocr_NoDoc")); return; }
             if (pageIdx < 0 || pageIdx >= _doc.PageCount) return;
             if (!await EnsureOcrModelsReadyAsync()) return;
 
@@ -456,7 +455,7 @@ namespace StealthPDF
             string lang = CurrentOcrLanguageString();
 
             var ct = BeginCancellableOp("OCR operation");
-            var busy = ShowBusyOverlay("Running OCR...");
+            var busy = ShowBusyOverlay(Loc("Str_Ocr_BusyPage"));
             try
             {
                 OcrResult result = await Task.Run(() =>
@@ -478,22 +477,22 @@ namespace StealthPDF
                 HideBusyOverlay(busy);
                 // Cooperative cancel: a single page can't be interrupted mid-recognition, so we just discard
                 // the result if the user cancelled. No exceptions are thrown for cancellation anywhere.
-                if (ct.IsCancellationRequested) { SetStatus("OCR cancelled"); return; }
+                if (ct.IsCancellationRequested) { SetStatus(Loc("Str_Ocr_Cancelled")); return; }
 
                 string text = result.Text.Trim();
                 if (text.Length == 0)
                 {
-                    SetStatus($"OCR: no text found on page {pageIdx + 1}");
+                    SetStatus(LocF("Str_Ocr_NoTextPage", pageIdx + 1));
                     return;
                 }
 
                 Clipboard.SetText(text);
-                SetStatus($"OCR: copied {text.Length} chars from page {pageIdx + 1} ({result.MeanConfidence:P0} confidence)");
+                SetStatus(LocF("Str_Ocr_CopiedPage", text.Length, pageIdx + 1, result.MeanConfidence));
             }
             catch (Exception ex)
             {
                 HideBusyOverlay(busy);
-                StealthDialog.Show(this, $"OCR failed:\n{ex.Message}", "StealthPDF",
+                StealthDialog.Show(this, LocF("Str_Ocr_Failed", ex.Message), "StealthPDF",
                     MessageBoxButton.OK, MessageBoxImage.Error);
             }
             finally
@@ -508,10 +507,10 @@ namespace StealthPDF
 
         private void BeginOcrRegion()
         {
-            if (_doc is null || _currentFile is null) { StealthDialog.Show(this, "Open a PDF first."); return; }
+            if (_doc is null || _currentFile is null) { StealthDialog.Show(this, Loc("Str_Ocr_NoDoc")); return; }
             SetTool(EditTool.Select);
             _ocrRegionMode = true;
-            SetStatus("Drag a box over the area to recognize");
+            SetStatus(Loc("Str_Ocr_RegionPrompt"));
         }
 
         private async void OcrRegion(int pageIdx, Rect canvasBounds)
@@ -519,7 +518,7 @@ namespace StealthPDF
             if (_doc is null || _currentFile is null) return;
             if (pageIdx < 0 || pageIdx >= _doc.PageCount) return;
             if (!_renderDims.TryGetValue(pageIdx, out var rd) || rd.w <= 0 || rd.h <= 0) return;
-            if (canvasBounds.Width < 4 || canvasBounds.Height < 4) { SetStatus("OCR region too small"); return; }
+            if (canvasBounds.Width < 4 || canvasBounds.Height < 4) { SetStatus(Loc("Str_Ocr_RegionTooSmall")); return; }
             if (!await EnsureOcrModelsReadyAsync()) return;
 
             string file = _currentFile;
@@ -529,7 +528,7 @@ namespace StealthPDF
             Rect cb = canvasBounds;
 
             var ct = BeginCancellableOp("OCR region");
-            var busy = ShowBusyOverlay("Recognizing region...");
+            var busy = ShowBusyOverlay(Loc("Str_Ocr_BusyRegion"));
             try
             {
                 OcrResult result = await Task.Run(() =>
@@ -552,17 +551,17 @@ namespace StealthPDF
                 });
 
                 HideBusyOverlay(busy);
-                if (ct.IsCancellationRequested) { SetStatus("OCR cancelled"); return; }
+                if (ct.IsCancellationRequested) { SetStatus(Loc("Str_Ocr_Cancelled")); return; }
 
                 string text = result.Text.Trim();
-                if (text.Length == 0) { SetStatus("OCR: no text found in the selected region"); return; }
+                if (text.Length == 0) { SetStatus(Loc("Str_Ocr_NoTextRegion")); return; }
                 Clipboard.SetText(text);
-                SetStatus($"OCR: copied {text.Length} chars from the region ({result.MeanConfidence:P0} confidence)");
+                SetStatus(LocF("Str_Ocr_CopiedRegion", text.Length, result.MeanConfidence));
             }
             catch (Exception ex)
             {
                 HideBusyOverlay(busy);
-                StealthDialog.Show(this, $"OCR failed:\n{ex.Message}", "StealthPDF", MessageBoxButton.OK, MessageBoxImage.Error);
+                StealthDialog.Show(this, LocF("Str_Ocr_Failed", ex.Message), "StealthPDF", MessageBoxButton.OK, MessageBoxImage.Error);
             }
             finally
             {
@@ -585,8 +584,8 @@ namespace StealthPDF
         // Primary OCR toolbar button: the common quick action, OCR the current page to the clipboard.
         private void Ocr_Click(object sender, RoutedEventArgs e) => OcrPageToClipboard(PageList.SelectedIndex);
 
-        // Caret dropdown next to the OCR button - same split-button pattern as Save/Open. Page OCR is live;
-        // the remaining entries are stubs until their commands land (Region, Searchable PDF, Extract Text).
+        // Caret dropdown next to the OCR button - same split-button pattern as Save/Open. Same entries and
+        // wording as Tools > Recognize text (OCR), so both places read the same.
         private void OcrMenu_Click(object sender, RoutedEventArgs e)
         {
             var menu = MakeThemedMenu();
@@ -597,11 +596,11 @@ namespace StealthPDF
             else
             {
                 int pageIdx = PageList.SelectedIndex;
-                menu.Items.Add(MakeMenuItem(Loc("Str_Ctx_OcrPage"), (_, _) => OcrPageToClipboard(pageIdx)));
-                menu.Items.Add(MakeMenuItem(Loc("Str_Ocr_Region"), (_, _) => BeginOcrRegion()));
+                menu.Items.Add(MakeMenuItem(Loc("Str_Menu_Tools_OcrPage"), (_, _) => OcrPageToClipboard(pageIdx)));
+                menu.Items.Add(MakeMenuItem(Loc("Str_Menu_Tools_OcrRegion"), (_, _) => BeginOcrRegion()));
                 menu.Items.Add(new Separator());
-                menu.Items.Add(MakeMenuItem(Loc("Str_Ocr_SearchablePdf"), (_, _) => MakeSearchablePdf()));
-                menu.Items.Add(MakeMenuItem(Loc("Str_Ocr_ExtractText"), (_, _) => ExtractAllText()));
+                menu.Items.Add(MakeMenuItem(Loc("Str_Menu_Tools_OcrSearchable"), (_, _) => MakeSearchablePdf()));
+                menu.Items.Add(MakeMenuItem(Loc("Str_Menu_Tools_OcrExtract"), (_, _) => ExtractAllText()));
                 menu.Items.Add(new Separator());
                 menu.Items.Add(BuildLanguageMenu());
             }
@@ -610,8 +609,9 @@ namespace StealthPDF
             menu.IsOpen = true;
         }
 
-        // Placeholder for OCR commands that are designed but not yet built; keeps the menu complete.
-        private void OcrComingSoon(string name) => SetStatus(string.Format(Loc("Str_Ocr_ComingSoon"), name));
+        // Localized string with {0}-style placeholders filled in.
+        private string LocF(string key, params object[] args) => string.Format(Loc(key), args);
+
 
         // ============================================================
         // Make Searchable PDF - OCR every page and write an invisible text
@@ -628,7 +628,7 @@ namespace StealthPDF
             var dlg = new SaveFileDialog
             {
                 Filter = "PDF files|*.pdf",
-                Title = "Save Searchable PDF",
+                Title = Loc("Str_Ocr_SaveSearchableTitle"),
                 FileName = SuggestSearchableName(),
                 CheckFileExists = false,
                 CheckPathExists = true
@@ -642,31 +642,31 @@ namespace StealthPDF
             try { _doc.Save(src); }
             catch (Exception ex)
             {
-                StealthDialog.Show(this, $"Could not prepare the document:\n{ex.Message}", "StealthPDF",
+                StealthDialog.Show(this, LocF("Str_Ocr_PrepareFailed", ex.Message), "StealthPDF",
                     MessageBoxButton.OK, MessageBoxImage.Error);
                 return;
             }
 
             var ct = BeginCancellableOp("OCR operation");
-            var busy = ShowBusyOverlay("Making searchable PDF...");
+            var busy = ShowBusyOverlay(Loc("Str_Ocr_BusySearchable"));
             void report(int i, int n) => Dispatcher.Invoke(() =>
-                SetBusyMessage(busy, $"Making searchable PDF... page {i + 1} of {n}  (Esc to cancel)"));
+                SetBusyMessage(busy, LocF("Str_Ocr_BusySearchableStep", i + 1, n)));
             string lang = CurrentOcrLanguageString();
 
             try
             {
                 var (pages, words) = await Task.Run(() => BuildSearchablePdf(src, outPath, report, ct, lang));
                 HideBusyOverlay(busy);
-                if (ct.IsCancellationRequested) { SetStatus("Searchable PDF cancelled (no file written)"); return; }
-                SetStatus($"Searchable PDF saved: {pages} pages, {words} words recognized");
+                if (ct.IsCancellationRequested) { SetStatus(Loc("Str_Ocr_SearchableCancelled")); return; }
+                SetStatus(LocF("Str_Ocr_SearchableStatus", pages, words));
                 StealthDialog.Show(this,
-                    $"Saved searchable PDF:\n{outPath}\n\n{pages} pages processed, {words} words recognized.",
+                    words > 0 ? LocF("Str_Ocr_SearchableDone", outPath, pages, words) : LocF("Str_Ocr_SearchableNoWords", outPath),
                     "StealthPDF", MessageBoxButton.OK, MessageBoxImage.Information);
             }
             catch (Exception ex)
             {
                 HideBusyOverlay(busy);
-                StealthDialog.Show(this, $"Searchable PDF failed:\n{ex.Message}", "StealthPDF",
+                StealthDialog.Show(this, LocF("Str_Ocr_SearchableFailed", ex.Message), "StealthPDF",
                     MessageBoxButton.OK, MessageBoxImage.Error);
             }
             finally
@@ -815,7 +815,7 @@ namespace StealthPDF
             var dlg = new SaveFileDialog
             {
                 Filter = "Text file|*.txt|Markdown|*.md",
-                Title = "Extract All Text",
+                Title = Loc("Str_Ocr_ExtractTitle"),
                 FileName = Path.GetFileNameWithoutExtension(_originalFile ?? _currentFile ?? "document") + ".txt",
                 CheckFileExists = false,
                 CheckPathExists = true
@@ -829,28 +829,28 @@ namespace StealthPDF
             try { _doc.Save(src); pageCount = _doc.PageCount; }
             catch (Exception ex)
             {
-                StealthDialog.Show(this, $"Could not prepare the document:\n{ex.Message}", "StealthPDF",
+                StealthDialog.Show(this, LocF("Str_Ocr_PrepareFailed", ex.Message), "StealthPDF",
                     MessageBoxButton.OK, MessageBoxImage.Error);
                 return;
             }
 
             var ct = BeginCancellableOp("OCR operation");
-            var busy = ShowBusyOverlay("Extracting text...");
+            var busy = ShowBusyOverlay(Loc("Str_Ocr_BusyExtract"));
             void report(int i, int n) => Dispatcher.Invoke(() =>
-                SetBusyMessage(busy, $"Extracting text... page {i + 1} of {n}  (Esc to cancel)"));
+                SetBusyMessage(busy, LocF("Str_Ocr_BusyExtractStep", i + 1, n)));
             string lang = CurrentOcrLanguageString();
 
             try
             {
                 int pages = await Task.Run(() => ExtractText(src, pageCount, outPath, markdown, report, ct, lang));
                 HideBusyOverlay(busy);
-                if (ct.IsCancellationRequested) { SetStatus("Text extraction cancelled (no file written)"); return; }
-                SetStatus($"Text extracted from {pages} pages -> {Path.GetFileName(outPath)}");
+                if (ct.IsCancellationRequested) { SetStatus(Loc("Str_Ocr_ExtractCancelled")); return; }
+                SetStatus(LocF("Str_Ocr_ExtractDone", pages, Path.GetFileName(outPath)));
             }
             catch (Exception ex)
             {
                 HideBusyOverlay(busy);
-                StealthDialog.Show(this, $"Text extraction failed:\n{ex.Message}", "StealthPDF",
+                StealthDialog.Show(this, LocF("Str_Ocr_ExtractFailed", ex.Message), "StealthPDF",
                     MessageBoxButton.OK, MessageBoxImage.Error);
             }
             finally

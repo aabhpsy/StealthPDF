@@ -1207,7 +1207,7 @@
                     <Button x:Name="SaveAsBtn" Content="&#xE74E;" Style="{StaticResource ToolbarSplitMainAccent}" Click="Save_Click" ToolTip="{DynamicResource Str_TT_Save}"/>
                     <Button x:Name="SaveMenuBtn" Content="&#xF08E;" FontSize="10" Width="16" Padding="0" Margin="-7,0,2,0" Style="{StaticResource ToolbarButton}" Click="SaveMenu_Click" ToolTip="Save options"/>
                     <Button x:Name="OcrBtn" Content="&#xEE6F;" Style="{StaticResource ToolbarSplitMain}" Click="Ocr_Click" ToolTip="{DynamicResource Str_TT_Ocr}"/>
-                    <Button x:Name="OcrMenuBtn" Content="&#xF08E;" FontSize="10" Width="16" Padding="0" Margin="-7,0,2,0" Style="{StaticResource ToolbarButton}" Click="OcrMenu_Click" ToolTip="OCR options"/>
+                    <Button x:Name="OcrMenuBtn" Content="&#xF08E;" FontSize="10" Width="16" Padding="0" Margin="-7,0,2,0" Style="{StaticResource ToolbarButton}" Click="OcrMenu_Click" ToolTip="{DynamicResource Str_TT_OcrMore}"/>
                     <Button Content="&#xE81E;" Style="{StaticResource ToolbarButton}" Click="SaveFlattened_Click" ToolTip="{DynamicResource Str_TT_SaveFlattened}"/>
                     <Button Content="&#xF012;" Style="{StaticResource ToolbarButton}" Click="Compress_Click" ToolTip="{DynamicResource Str_TT_Compress}"/>
                     <Button Content="&#xE8FE;" Style="{StaticResource ToolbarButton}" Click="Scan_Click" ToolTip="{DynamicResource Str_TT_Scan}"/>

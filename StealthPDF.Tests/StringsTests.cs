@@ -56,5 +56,22 @@ namespace StealthPDF.Tests
                 foreach (var part in new[] { "Title", "What", "Where", "S1" })
                     Assert.True(keys.Contains($"Str_Guide_{t}_{part}"), $"Str_Guide_{t}_{part} is missing");
         }
+
+        [Fact]
+        public void AppCode_LooksUpOnlyKeysThatExist()
+        {
+            // Loc("Str_X") / LocF("Str_X", ...) in the app's own .cs files. Keys built at run time
+            // ("Str_Compress_" + level) end in an underscore and are skipped.
+            var keys = new HashSet<string>(EnglishKeys());
+            var root = Path.GetDirectoryName(RepoFile("MainWindow.xaml"))!;
+            var missing = new List<string>();
+            foreach (var file in Directory.GetFiles(root, "*.cs", SearchOption.TopDirectoryOnly))
+                foreach (Match m in Regex.Matches(File.ReadAllText(file), "\\bLocF?\\(\"(Str_[A-Za-z0-9_]+)\""))
+                {
+                    var k = m.Groups[1].Value;
+                    if (!k.EndsWith("_") && !keys.Contains(k)) missing.Add($"{Path.GetFileName(file)}: {k}");
+                }
+            Assert.Empty(missing.Distinct());
+        }
     }
 }
