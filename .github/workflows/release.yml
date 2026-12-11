@@ -83,6 +83,23 @@ jobs:
           "version=$v" | Out-File $env:GITHUB_OUTPUT -Append
           Write-Host "Building StealthPDF $v"
 
+      # A manual run must not reuse a version: softprops would update that release in place with
+      # files built from a different commit than its tag. Tag pushes skip this (the tag is the point).
+      - name: Refuse a version that already exists (manual runs)
+        if: github.event_name == 'workflow_dispatch' && !inputs.dry_run
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.ver.outputs.version }}
+          REF: ${{ github.ref }}
+        run: |
+          if ($env:REF -ne 'refs/heads/main') { throw "Release from main only (this run is on $env:REF)." }
+          git ls-remote --exit-code --tags origin "refs/tags/v$env:VERSION" | Out-Null
+          if ($LASTEXITCODE -eq 0) { throw "Tag v$env:VERSION already exists. Pick a new version." }
+          gh release view "v$env:VERSION" --repo "${{ github.repository }}" 2>$null | Out-Null
+          if ($LASTEXITCODE -eq 0) { throw "A release for v$env:VERSION already exists. Pick a new version." }
+          $global:LASTEXITCODE = 0
+
       - name: Restore
         run: dotnet restore StealthPDF.csproj
 
