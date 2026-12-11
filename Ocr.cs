@@ -134,6 +134,10 @@ namespace StealthPDF
             return code;
         }
 
+        // "English, Nepali (नेपाली)" for status lines, instead of the raw "eng+nep" codes.
+        private static string NamesForCodes(IEnumerable<string> codes)
+            => string.Join(", ", codes.Select(NameForCode));
+
         // Tracks which installed languages currently hold the high-quality (best) model, so toggling HQ off
         // then on again doesn't re-download ones that are already HQ.
         private static HashSet<string> GetHqLanguages()
@@ -200,7 +204,7 @@ namespace StealthPDF
                             sel.Remove(code);
                         }
                         SetSelectedOcrLanguages(sel);
-                        SetStatus(LocF("Str_Ocr_StatusLang", string.Join("+", sel)));
+                        SetStatus(LocF("Str_Ocr_StatusLang", NamesForCodes(sel)));
                     };
                     root.Items.Add(item);
                 }
@@ -249,7 +253,7 @@ namespace StealthPDF
                 var sel = GetSelectedOcrLanguages();
                 if (!sel.Contains(code)) { sel.Add(code); SetSelectedOcrLanguages(sel); }
                 HideBusyOverlay(busy);
-                SetStatus(LocF("Str_Ocr_Installed", name, string.Join("+", GetSelectedOcrLanguages())));
+                SetStatus(LocF("Str_Ocr_Installed", name, NamesForCodes(GetSelectedOcrLanguages())));
             }
             catch (OperationCanceledException)
             {
@@ -323,7 +327,7 @@ namespace StealthPDF
                 HideBusyOverlay(busy);
                 if (ct.IsCancellationRequested) SetStatus(Loc("Str_Ocr_HqCancelled"));
                 else if (failed.Count > 0) SetStatus(LocF("Str_Ocr_HqPartial", string.Join(", ", failed)));
-                else SetStatus(LocF("Str_Ocr_HqDone", string.Join("+", toDownload)));
+                else SetStatus(LocF("Str_Ocr_HqDone", NamesForCodes(toDownload)));
             }
             catch (Exception ex)
             {
@@ -609,9 +613,15 @@ namespace StealthPDF
             menu.IsOpen = true;
         }
 
-        // Localized string with {0}-style placeholders filled in.
-        private string LocF(string key, params object[] args) => string.Format(Loc(key), args);
-
+        // Localized string with {0}-style placeholders filled in. A translation with a broken placeholder
+        // must never crash the app (many callers sit in catch blocks of async void methods), so it falls
+        // back to the text with its arguments appended.
+        private string LocF(string key, params object[] args)
+        {
+            string fmt = Loc(key);
+            try { return string.Format(fmt, args); }
+            catch (FormatException) { return fmt + " " + string.Join(" ", args); }
+        }
 
         // ============================================================
         // Make Searchable PDF - OCR every page and write an invisible text
@@ -627,7 +637,7 @@ namespace StealthPDF
 
             var dlg = new SaveFileDialog
             {
-                Filter = "PDF files|*.pdf",
+                Filter = Loc("Str_Ocr_FilterPdf"),
                 Title = Loc("Str_Ocr_SaveSearchableTitle"),
                 FileName = SuggestSearchableName(),
                 CheckFileExists = false,
@@ -658,6 +668,12 @@ namespace StealthPDF
                 var (pages, words) = await Task.Run(() => BuildSearchablePdf(src, outPath, report, ct, lang));
                 HideBusyOverlay(busy);
                 if (ct.IsCancellationRequested) { SetStatus(Loc("Str_Ocr_SearchableCancelled")); return; }
+                if (pages == 0)
+                {
+                    StealthDialog.Show(this, Loc("Str_Ocr_NoPagesRendered"), "StealthPDF",
+                        MessageBoxButton.OK, MessageBoxImage.Error);
+                    return;
+                }
                 SetStatus(LocF("Str_Ocr_SearchableStatus", pages, words));
                 StealthDialog.Show(this,
                     words > 0 ? LocF("Str_Ocr_SearchableDone", outPath, pages, words) : LocF("Str_Ocr_SearchableNoWords", outPath),
@@ -797,7 +813,8 @@ namespace StealthPDF
                 }
             }
 
-            if (outDoc.PageCount == 0) throw new InvalidOperationException("No pages could be rendered from the source PDF.");
+            // Nothing could be drawn: write no file and let the caller say so (pages == 0).
+            if (outDoc.PageCount == 0) return (0, 0);
             outDoc.Save(outPath);
             outDoc.Close();
             return (pageCount, totalWords);
@@ -814,7 +831,7 @@ namespace StealthPDF
 
             var dlg = new SaveFileDialog
             {
-                Filter = "Text file|*.txt|Markdown|*.md",
+                Filter = Loc("Str_Ocr_FilterText"),
                 Title = Loc("Str_Ocr_ExtractTitle"),
                 FileName = Path.GetFileNameWithoutExtension(_originalFile ?? _currentFile ?? "document") + ".txt",
                 CheckFileExists = false,

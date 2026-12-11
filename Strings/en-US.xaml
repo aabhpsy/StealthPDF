@@ -319,7 +319,7 @@ You can uninstall via Add/Remove Programs at any time.</sys:String>
     <sys:String x:Key="Str_Ctx_OcrPage">Copy text from this page (OCR)</sys:String>
     <sys:String x:Key="Str_Lbl_Ocr">OCR</sys:String>
     <sys:String x:Key="Str_TT_Ocr">Copy text from this page (OCR)</sys:String>
-    <sys:String x:Key="Str_TT_OcrMore">More OCR: an area, a searchable PDF, all text, language</sys:String>
+    <sys:String x:Key="Str_TT_OcrMore">More OCR options: copy from an area, make a searchable PDF, save all text, pick a language</sys:String>
     <sys:String x:Key="Str_Ocr_Region">Copy text from an area</sys:String>
     <sys:String x:Key="Str_Ocr_Language">Language</sys:String>
     <sys:String x:Key="Str_Ocr_NoDoc">Open a PDF first</sys:String>
@@ -328,9 +328,9 @@ You can uninstall via Add/Remove Programs at any time.</sys:String>
     <sys:String x:Key="Str_Ocr_DownloadSuffixHq">(download, high quality)</sys:String>
     <sys:String x:Key="Str_Ocr_HighQuality">Use high quality models (slower, more accurate)</sys:String>
     <sys:String x:Key="Str_Ocr_BusyDownloadLang">Downloading {0} language data…</sys:String>
-    <sys:String x:Key="Str_Ocr_BusyDownloading">Downloading {0}…</sys:String>
-    <sys:String x:Key="Str_Ocr_BusyStep">Downloading {0}, {1} of {2}…</sys:String>
-    <sys:String x:Key="Str_Ocr_ProgressMbOf">{0} {1:F1} of {2:F1} MB  (Esc to cancel)</sys:String>
+    <sys:String x:Key="Str_Ocr_BusyDownloading">Downloading {0}:</sys:String>
+    <sys:String x:Key="Str_Ocr_BusyStep">Downloading {0} ({1} of {2}):</sys:String>
+    <sys:String x:Key="Str_Ocr_ProgressMbOf">{0} {1:F1} MB / {2:F1} MB  (Esc to cancel)</sys:String>
     <sys:String x:Key="Str_Ocr_ProgressMb">{0} {1:F1} MB  (Esc to cancel)</sys:String>
     <sys:String x:Key="Str_Ocr_Installed">{0} is ready. OCR language: {1}</sys:String>
     <sys:String x:Key="Str_Ocr_DownloadCancelled">{0} download cancelled</sys:String>
@@ -339,12 +339,12 @@ You can uninstall via Add/Remove Programs at any time.</sys:String>
     <sys:String x:Key="Str_Ocr_HqAlready">All the languages you picked already use high quality models</sys:String>
     <sys:String x:Key="Str_Ocr_HqNextTime">High quality models will be used the next time you read text</sys:String>
     <sys:String x:Key="Str_Ocr_BusyHq">Downloading high quality language models…</sys:String>
-    <sys:String x:Key="Str_Ocr_BusyHqStep">Downloading {0} (high quality), {1} of {2}…</sys:String>
+    <sys:String x:Key="Str_Ocr_BusyHqStep">Downloading {0}, high quality ({1} of {2}):</sys:String>
     <sys:String x:Key="Str_Ocr_HqCancelled">High quality download cancelled</sys:String>
     <sys:String x:Key="Str_Ocr_HqPartial">High quality models are in, but these didn't download: {0}</sys:String>
     <sys:String x:Key="Str_Ocr_HqDone">High quality models are in for: {0}</sys:String>
     <sys:String x:Key="Str_Ocr_HqFailed">The high quality download didn't finish:&#x0a;{0}</sys:String>
-    <sys:String x:Key="Str_Ocr_FirstDownload">To read text in {0}, StealthPDF needs to download that language once. After that, OCR works offline.&#x0a;&#x0a;English and Nepali come with the app. You can add more languages, or switch to high quality models, from Language in the OCR menu.</sys:String>
+    <sys:String x:Key="Str_Ocr_FirstDownload">StealthPDF needs to download this language data once before it can read it: {0}. After that, OCR works offline.&#x0a;&#x0a;English and Nepali come with the app. You can add more languages, or switch to high quality models, from Language in the OCR menu.</sys:String>
     <sys:String x:Key="Str_Ocr_BusyModel">Downloading the language model…</sys:String>
     <sys:String x:Key="Str_Ocr_LangCancelled">Language download cancelled</sys:String>
     <sys:String x:Key="Str_Ocr_ModelFailed">Couldn't download the language model:&#x0a;{0}</sys:String>
@@ -372,6 +372,10 @@ You can uninstall via Add/Remove Programs at any time.</sys:String>
     <sys:String x:Key="Str_Ocr_BusyExtractStep">Reading text, page {0} of {1}  (Esc to cancel)</sys:String>
     <sys:String x:Key="Str_Ocr_ExtractCancelled">Saving the text was cancelled, nothing was saved</sys:String>
     <sys:String x:Key="Str_Ocr_ExtractDone">Text from {0} pages saved to {1}</sys:String>
+    <sys:String x:Key="Str_Ocr_FilterPdf">PDF files|*.pdf</sys:String>
+    <sys:String x:Key="Str_Ocr_FilterText">Text file|*.txt|Markdown|*.md</sys:String>
+    <sys:String x:Key="Str_Ocr_NoPagesRendered">None of the pages in this PDF could be drawn, so there was nothing to read and no file was saved.</sys:String>
+    <sys:String x:Key="Str_Busy_CancelPrompt">Stop what StealthPDF is doing right now?</sys:String>
     <sys:String x:Key="Str_Ocr_ExtractFailed">Couldn't save the text:&#x0a;{0}</sys:String>
     <sys:String x:Key="Str_Ctx_SelectTool">Select Tool</sys:String>
     <sys:String x:Key="Str_Ctx_TextTool">Text Tool</sys:String>
