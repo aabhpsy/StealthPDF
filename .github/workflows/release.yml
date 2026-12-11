@@ -11,6 +11,10 @@ name: Release
 # Signing runs on SignPath and is skipped automatically until the secrets are configured. A tag
 # push always produces a DRAFT release, signed or not, so nothing reaches users until the
 # maintainer reviews and publishes it. Unsigned drafts say so in their notes.
+#
+# No tag at hand (for example on a phone)? Actions > Release > Run workflow on main, enter the
+# version and untick "dry run". That builds the same files and creates the same DRAFT release for
+# tag v<version>; GitHub creates the tag on that commit when the draft is published.
 
 on:
   push:
@@ -21,7 +25,7 @@ on:
         description: 'Version to build, without the leading v (e.g. 2.0.0)'
         required: true
       dry_run:
-        description: 'Build and upload artifacts only - do not create a GitHub release'
+        description: 'Build and upload artifacts only. Untick to also create a draft release for tag v<version>'
         type: boolean
         default: true
 
@@ -78,6 +82,23 @@ jobs:
           if ($v -notmatch '^\d+\.\d+\.\d+$') { throw "Version '$v' is not X.Y.Z" }
           "version=$v" | Out-File $env:GITHUB_OUTPUT -Append
           Write-Host "Building StealthPDF $v"
+
+      # A manual run must not reuse a version: softprops would update that release in place with
+      # files built from a different commit than its tag. Tag pushes skip this (the tag is the point).
+      - name: Refuse a version that already exists (manual runs)
+        if: github.event_name == 'workflow_dispatch' && !inputs.dry_run
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.ver.outputs.version }}
+          REF: ${{ github.ref }}
+        run: |
+          if ($env:REF -ne 'refs/heads/main') { throw "Release from main only (this run is on $env:REF)." }
+          git ls-remote --exit-code --tags origin "refs/tags/v$env:VERSION" | Out-Null
+          if ($LASTEXITCODE -eq 0) { throw "Tag v$env:VERSION already exists. Pick a new version." }
+          gh release view "v$env:VERSION" --repo "$env:GITHUB_REPOSITORY" 2>$null | Out-Null
+          if ($LASTEXITCODE -eq 0) { throw "A release for v$env:VERSION already exists. Pick a new version." }
+          $global:LASTEXITCODE = 0
 
       - name: Restore
         run: dotnet restore StealthPDF.csproj
@@ -229,9 +250,13 @@ jobs:
           if-no-files-found: error
 
       - name: Create GitHub release
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')) || (github.event_name == 'workflow_dispatch' && !inputs.dry_run)
         uses: softprops/action-gh-release@v2
         with:
+          # For a manual run there is no tag yet: the draft names it, and publishing creates it
+          # on the commit this run built.
+          tag_name: v${{ steps.ver.outputs.version }}
+          target_commitish: ${{ github.sha }}
           files: dist/*
           draft: true
           generate_release_notes: true
