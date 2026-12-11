@@ -383,7 +383,7 @@ namespace StealthPDF
                 try
                 {
                     Directory.CreateDirectory(CrashReporter.LogDir);
-                    Process.Start(new ProcessStartInfo(CrashReporter.LogDir) { UseShellExecute = true });
+                    Process.Start(new ProcessStartInfo(PathForExplorer(CrashReporter.LogDir)) { UseShellExecute = true });
                 }
                 catch { }
             };
@@ -546,16 +546,43 @@ namespace StealthPDF
             try
             {
                 int length = 0;
-                // Unpackaged processes get APPMODEL_ERROR_NO_PACKAGE; packaged ones ask for a buffer.
-                return GetCurrentPackageFullName(ref length, null) != AppModelErrorNoPackage;
+                // A packaged process asks for a bigger buffer; anything else (no package, or an
+                // unexpected error) counts as not packaged, so normal copies keep their installer.
+                return GetCurrentPackageFullName(ref length, null) == ErrorInsufficientBuffer;
             }
             catch { return false; }   // API missing (pre-Windows 8): never packaged
         });
 
-        private const int AppModelErrorNoPackage = 15700;
+        private const int ErrorInsufficientBuffer = 122;
 
         [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
         private static extern int GetCurrentPackageFullName(ref int packageFullNameLength, StringBuilder? packageFullName);
+
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
+        private static extern int GetCurrentPackageFamilyName(ref int packageFamilyNameLength, StringBuilder? packageFamilyName);
+
+        /// <summary>
+        /// The folder Explorer should open for a path under LocalAppData. In the Store copy Windows keeps
+        /// the app's LocalAppData files in its private package folder, which Explorer (running outside
+        /// the package) only finds at the real location. Unpackaged copies get the path back unchanged.
+        /// </summary>
+        internal static string PathForExplorer(string path)
+        {
+            if (!IsPackaged) return path;
+            try
+            {
+                string local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+                if (!path.StartsWith(local, StringComparison.OrdinalIgnoreCase)) return path;
+                int length = 0;
+                GetCurrentPackageFamilyName(ref length, null);
+                var family = new StringBuilder(length);
+                if (GetCurrentPackageFamilyName(ref length, family) != 0) return path;
+                string real = Path.Combine(local, "Packages", family.ToString(), "LocalCache", "Local")
+                              + path.Substring(local.Length);
+                return Directory.Exists(real) ? real : path;
+            }
+            catch { return path; }
+        }
 
         /// <summary>
         /// True when running from outside the installed location (i.e. portable mode).

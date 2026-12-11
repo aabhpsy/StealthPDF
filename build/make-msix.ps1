@@ -64,17 +64,18 @@ try {
                         Replace('@@PUBLISHER@@', (Esc $Publisher)).
                         Replace('@@PUBLISHER_DISPLAY_NAME@@', (Esc $PublisherDisplayName)).
                         Replace('@@VERSION@@', $pkgVersion)
-  if ($manifest -match '@@[A-Z_]+@@') { throw "Manifest still has an unfilled token: $($Matches[0])" }
+  if ($manifest -cmatch '@@[A-Z_]+@@') { throw "Manifest still has an unfilled token: $($Matches[0])" }
   $null = [xml]$manifest   # fail here, not in MakeAppx, if the result isn't valid XML
   Set-Content "$staging\AppxManifest.xml" $manifest -Encoding UTF8
 
   # Resource index: maps Assets\Square44x44Logo.png to the scale/targetsize variants.
-  $priConfig = Join-Path $staging "priconfig.xml"
+  # The config lives outside the staging folder so it isn't indexed or packed itself.
+  $priConfig = Join-Path ([System.IO.Path]::GetTempPath()) ("stealthpdf-priconfig-" + [guid]::NewGuid().ToString("N") + ".xml")
   & $makepri createconfig /cf $priConfig /dq en-US /pv 10.0.0 /o | Out-Host
   if ($LASTEXITCODE -ne 0) { throw "makepri createconfig failed ($LASTEXITCODE)" }
   & $makepri new /pr $staging /cf $priConfig /mn "$staging\AppxManifest.xml" /of "$staging\resources.pri" /o | Out-Host
   if ($LASTEXITCODE -ne 0) { throw "makepri new failed ($LASTEXITCODE)" }
-  Remove-Item $priConfig -Force
+  Remove-Item $priConfig -Force -ErrorAction SilentlyContinue
 
   $outDir = Split-Path -Parent $OutFile
   if ($outDir) { New-Item -ItemType Directory -Force $outDir | Out-Null }

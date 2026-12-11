@@ -1,9 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Microsoft Store (MSIX) manifest for StealthPDF. build/make-msix.ps1 fills in the @@TOKENS@@.
+  Microsoft Store (MSIX) manifest for StealthPDF. build/make-msix.ps1 fills in the placeholder tokens.
   The identity values come from Partner Center (Product management > Product identity) and are
   passed in as repository variables; see docs/microsoft-store.md.
   The Store signs the package, so the app shows no "unknown publisher" warning when installed from there.
+  DisplayName must match the name reserved in Partner Center exactly.
 -->
 <Package
   xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"

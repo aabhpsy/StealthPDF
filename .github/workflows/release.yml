@@ -212,7 +212,11 @@ jobs:
       # this run's artifacts and upload it in Partner Center (docs/microsoft-store.md).
       # The identity comes from repository variables copied from Partner Center; without them the
       # package still builds, as a check, but the Store won't accept it.
+      # A Store packaging problem must never hold back the GitHub release, so these two steps
+      # may fail without failing the run (the warning shows on the run's summary).
       - name: Build Microsoft Store package (MSIX)
+        id: msix
+        continue-on-error: true
         shell: pwsh
         env:
           VERSION: ${{ steps.ver.outputs.version }}
@@ -235,6 +239,8 @@ jobs:
           .\build\make-msix.ps1 @p
 
       - name: Upload Microsoft Store package
+        if: steps.msix.outcome == 'success'
+        continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
           name: StealthPDF-Store-${{ steps.ver.outputs.version }}

@@ -10,9 +10,11 @@ per release.
 ## Once
 
 1. **Make a Partner Center account.** Go to https://storedeveloper.microsoft.com and sign up as an
-   individual developer (free) with your Microsoft account.
+   individual developer (free) with your Microsoft account. Microsoft checks who you are with a
+   photo of a government ID and a selfie, so have those handy.
 2. **Reserve the name.** In Partner Center open *Apps and games*, choose *New product > MSIX or
-   PWA app* and reserve **StealthPDF**.
+   PWA app* and reserve **StealthPDF**. The package uses exactly that name, so if you reserve a
+   different one, tell me and I'll change the manifest to match.
 3. **Copy the identity.** Open the app, then *Product management > Product identity*. Keep that
    page open; you need four values from it:
    - `Package/Identity/Name`
