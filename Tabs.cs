@@ -245,6 +245,7 @@ namespace StealthPDF
             HideDrawSettings();
             HideTextSettings();
             HideSignaturePopup();
+            ExitFillSign();   // its form-field note and modes belong to the document being left
         }
 
         // ============================================================
