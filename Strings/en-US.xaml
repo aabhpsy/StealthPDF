@@ -49,7 +49,7 @@
     <sys:String x:Key="Str_TT_Settings">Settings</sys:String>
     <sys:String x:Key="Str_TT_About">About StealthPDF</sys:String>
     <sys:String x:Key="Str_TT_FillSign">Fill &amp; Sign: sign the document, or click anywhere and type on it</sys:String>
-    <sys:String x:Key="Str_TT_Unlock">Remove Password / Break Encryption (strip owner-password restrictions so the PDF can be edited &amp; printed)</sys:String>
+    <sys:String x:Key="Str_TT_Unlock">Remove password: save a copy you can open, print and upload freely. Made on your computer, nothing is uploaded.</sys:String>
     <sys:String x:Key="Str_Lbl_FillSign">Fill &amp; Sign</sys:String>
     <sys:String x:Key="Str_Lbl_Unlock">Unlock</sys:String>
     <!-- Fill &amp; Sign mode strings -->
@@ -64,13 +64,23 @@
     <sys:String x:Key="Str_FS_Exit">Exit Fill &amp; Sign</sys:String>
     <sys:String x:Key="Str_FS_Status_Signature">Choose a signature - it will be placed with a click</sys:String>
     <!-- Remove-password strings -->
-    <sys:String x:Key="Str_Unlock_Title">Remove Password / Break Encryption</sys:String>
-    <sys:String x:Key="Str_Unlock_NoDoc">Open a PDF first, then use Remove Password.</sys:String>
-    <sys:String x:Key="Str_Unlock_None">This PDF is not encrypted - nothing to remove.</sys:String>
-    <sys:String x:Key="Str_Unlock_Confirm">This will save an unlocked copy with all owner-password restrictions removed (printing, editing, copying).\n\nContinue?</sys:String>
-    <sys:String x:Key="Str_Unlock_Working">Stripping encryption...</sys:String>
+    <sys:String x:Key="Str_Unlock_Title">Remove password</sys:String>
+    <sys:String x:Key="Str_Unlock_NoDoc">Open a PDF first, then choose Remove password.</sys:String>
+    <sys:String x:Key="Str_Unlock_None">This PDF has no password or limits, so there is nothing to remove. You can print or upload it as it is.</sys:String>
+    <sys:String x:Key="Str_Unlock_ConfirmLimits">This PDF opens without a password, but whoever made it switched off things like printing, copying or editing.&#x0a;&#x0a;StealthPDF will save a copy without those limits, right here on your computer. Nothing is uploaded anywhere, and your original file stays exactly as it is.</sys:String>
+    <sys:String x:Key="Str_Unlock_ConfirmPassword">This PDF needs a password to open.&#x0a;&#x0a;StealthPDF will save a copy that opens without one, right here on your computer. Nothing is uploaded anywhere, and your original file stays exactly as it is. Anyone who gets the copy can open it, so keep it somewhere safe.</sys:String>
+    <sys:String x:Key="Str_Unlock_AskPassword">Type the password that opens "{0}" to save a copy without it.</sys:String>
+    <sys:String x:Key="Str_Unlock_Filter">PDF files|*.pdf</sys:String>
+    <sys:String x:Key="Str_Unlock_PickOtherName">Please choose a new name for the unlocked copy, so your original file stays as it is.</sys:String>
+    <sys:String x:Key="Str_Unlock_Working">Saving an unlocked copy...</sys:String>
     <sys:String x:Key="Str_Unlock_Done">Unlocked copy saved: {0}</sys:String>
-    <sys:String x:Key="Str_Unlock_Failed">Could not remove the password. The file may need the owner password to decrypt.</sys:String>
+    <sys:String x:Key="Str_Unlock_OpenNow">The unlocked copy is saved here:&#x0a;{0}&#x0a;&#x0a;Open it now?</sys:String>
+    <sys:String x:Key="Str_Unlock_Failed">StealthPDF couldn't make an unlocked copy of this file. It may be damaged, or use a kind of protection StealthPDF can't read yet.</sys:String>
+    <sys:String x:Key="Str_Open_WrongPassword">That password didn't open the file. Please check it and try again.</sys:String>
+    <sys:String x:Key="Str_Pw_Title">Password needed</sys:String>
+    <sys:String x:Key="Str_Pw_Prompt">"{0}" is protected with a password. Type it to open the file.</sys:String>
+    <sys:String x:Key="Str_Pw_Open">Open</sys:String>
+    <sys:String x:Key="Str_Pw_Cancel">Cancel</sys:String>
 
     <!-- ── About overlay ─────────────────────────────────────────────── -->
     <sys:String x:Key="Str_About_Version">VERSION</sys:String>
@@ -125,6 +135,7 @@
     <sys:String x:Key="Str_Menu_Tools_Ocr">OCR (recognize text)</sys:String>
     <sys:String x:Key="Str_Menu_Tools_OcrOptions">OCR Options…</sys:String>
     <sys:String x:Key="Str_Menu_Tools_Compress">Compress PDF…</sys:String>
+    <sys:String x:Key="Str_Menu_Tools_Unlock">Remove password…</sys:String>
     <sys:String x:Key="Str_Menu_Tools_Scan">Scan from Scanner…</sys:String>
     <sys:String x:Key="Str_Menu_Tools_Merge">Merge PDFs</sys:String>
     <sys:String x:Key="Str_Menu_Tools_Split">Extract Pages</sys:String>
@@ -206,7 +217,7 @@
 
     <!-- ── Status messages (format strings — use string.Format) ─────── -->
     <sys:String x:Key="Str_Opened">Opened {0} - {1} page(s)</sys:String>
-    <sys:String x:Key="Str_OpenedReadOnly">Opened {0} (read-only - owner restrictions) - {1} page(s)</sys:String>
+    <sys:String x:Key="Str_OpenedReadOnly">Opened {0} read-only, because its maker limited printing or editing ({1} pages). Tools &gt; Remove password saves a copy without the limits.</sys:String>
     <sys:String x:Key="Str_OpenedReadOnlyXRef">Opened {0} (read-only - non-standard XRef table) - {1} page(s)</sys:String>
     <sys:String x:Key="Str_OpenedRepaired">Opened {0} (repaired copy - save to keep changes) - {1} page(s)</sys:String>
     <sys:String x:Key="Str_OpenedRasterRepair">Opened {0} (rasterized repair - save to keep changes) - {1} page(s)</sys:String>

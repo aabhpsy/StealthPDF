@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using System.Threading.Tasks;
 using System.Windows;
@@ -9,26 +9,21 @@ using PdfSharpCore.Pdf.IO;
 namespace StealthPDF
 {
     // ============================================================
-    // Remove Password / Break Encryption
+    // Remove password
     // ============================================================
     //
-    // Two levels of "locked" PDFs exist in the wild:
+    // Saves an unlocked COPY of a protected PDF, on this computer, so it can be printed or uploaded
+    // to sites that refuse protected files, without handing the document to an online unlock site.
+    // The original file is never changed.
     //
-    //   1. Owner-password only (a.k.a. "permissions password"). The user password is empty, so any
-    //      viewer opens the file - but printing, editing, and copying are refused unless the owner
-    //      password is supplied. This is the case Adobe calls "restricted" and is what almost every
-    //      "locked" invoice / bank statement really is.
-    //
-    //   2. User password. The file cannot be opened at all without the password. StealthPDF already
-    //      prompts for that via PromptForPassword() in the normal open path.
-    //
-    // For case (1), stripping is straightforward: PDFium's FPDF_SaveWithVersion(FPDF_REMOVE_SECURITY)
-    // rewrites the file with the /Encrypt dictionary removed. For case (2), PDFium needs the password
-    // as well; if the doc is already open in StealthPDF the user has already supplied it, so we can
-    // save via PdfSharp's Import mode which drops the security when copying pages to a fresh doc.
-    //
-    // The tool always writes an unlocked COPY (Save-As) instead of overwriting the source, so an
-    // accidental click on a normal file can never destroy the original.
+    // Two kinds of lock exist:
+    //   1. Permission limits only ("owner password"): the file opens for anyone, but printing,
+    //      copying or editing are switched off. StealthPDF opens these read-only, so _currentFile is
+    //      still the protected file. PDFium's FPDF_REMOVE_SECURITY rewrites it without the lock.
+    //   2. An open password: the user typed it when opening, and the open path already works from a
+    //      decrypted temp copy, so _currentFile is NOT protected any more. That is why the check
+    //      looks at the file on disk (_originalFile) as well: checking only _currentFile used to
+    //      report "not encrypted" for exactly the files that were.
     public partial class MainWindow
     {
         private async void RemovePassword_Click(object sender, RoutedEventArgs e)
@@ -40,22 +35,28 @@ namespace StealthPDF
                 return;
             }
 
-            // A file that has no /Encrypt trailer is already unlocked - nothing to do.
-            string sourceForCheck = _currentFile;
-            if (!PdfFileHasEncryption(sourceForCheck))
+            string? diskPath = _originalFile is { } o && File.Exists(o) ? o : null;
+            bool diskLocked = diskPath is not null && PdfFileHasEncryption(diskPath);
+            bool workLocked = PdfFileHasEncryption(_currentFile);
+            if (!diskLocked && !workLocked)
             {
                 StealthDialog.Show(this, Loc("Str_Unlock_None"), "StealthPDF",
                     MessageBoxButton.OK, MessageBoxImage.Information);
                 return;
             }
 
-            var confirm = StealthDialog.Show(this, Loc("Str_Unlock_Confirm").Replace("\\n", "\n"),
+            // The protected file we may have to strip ourselves, and whether it needs a password to open.
+            string lockedPath = workLocked ? _currentFile : diskPath!;
+            bool needsOpenPassword = PdfiumNeedsOpenPassword(lockedPath);
+
+            var confirm = StealthDialog.Show(this,
+                Loc(needsOpenPassword ? "Str_Unlock_ConfirmPassword" : "Str_Unlock_ConfirmLimits"),
                 Loc("Str_Unlock_Title"), MessageBoxButton.OKCancel, MessageBoxImage.Question);
             if (confirm != MessageBoxResult.OK) return;
 
             var save = new SaveFileDialog
             {
-                Filter = "PDF files|*.pdf",
+                Filter = Loc("Str_Unlock_Filter"),
                 Title  = Loc("Str_Unlock_Title"),
                 FileName = System.IO.Path.GetFileNameWithoutExtension(_originalFile ?? _currentFile) + "-unlocked.pdf",
                 CheckFileExists = false,
@@ -63,21 +64,56 @@ namespace StealthPDF
             };
             if (save.ShowDialog(this) != true) return;
             string destPath = save.FileName;
+            if (SamePath(destPath, _originalFile) || SamePath(destPath, _currentFile))
+            {
+                StealthDialog.Show(this, Loc("Str_Unlock_PickOtherName"), "StealthPDF",
+                    MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
 
-            // Snapshot the current doc to a temp file - the live _doc may be dirty, and PDFium needs
-            // a real path to read from. This also means user edits are preserved in the unlocked copy.
-            string sourcePath = App.MakeTempFile("unlocksrc");
-            _doc.Save(sourcePath);
+            // When the working copy is already decrypted, start from the live document so changes
+            // made in StealthPDF (filled form values and the like) carry over to the unlocked copy.
+            string? snapshot = null;
+            if (!workLocked)
+            {
+                try { snapshot = App.MakeTempFile("unlocksrc"); _doc.Save(snapshot); }
+                catch { TryDelete(snapshot); snapshot = null; }
+            }
+
+            // Only ask for a password when there is no decrypted copy to work from.
+            string? password = null;
+            if (snapshot is null && needsOpenPassword)
+            {
+                password = PromptForPassword(lockedPath,
+                    string.Format(Loc("Str_Unlock_AskPassword"), System.IO.Path.GetFileName(_originalFile ?? lockedPath)));
+                if (password is null) return;
+            }
 
             var busy = ShowBusyOverlay(Loc("Str_Unlock_Working"));
+            string tmpOut = destPath + ".partial";
             try
             {
                 bool ok = await Task.Run(() =>
                 {
-                    // Strategy 1: PDFium REMOVE_SECURITY - true, lossless strip of the /Encrypt dict.
-                    if (TryPdfiumStripEncryption(sourcePath, destPath)) return true;
-                    // Strategy 2: PdfSharp Import - copies pages into a fresh unencrypted doc.
-                    return TryImportRepairToPath(sourcePath, destPath);
+                    bool Done() => File.Exists(tmpOut) && !PdfFileHasEncryption(tmpOut);
+                    if (snapshot is not null)
+                    {
+                        // Lossless rewrite through PDFium; a plain copy is fine if that isn't possible,
+                        // since the snapshot is already unencrypted.
+                        if (TryPdfiumStripEncryption(snapshot, tmpOut) && Done()) return true;
+                        File.Copy(snapshot, tmpOut, overwrite: true);
+                        if (Done()) return true;
+                    }
+                    // Strategy 1: PDFium REMOVE_SECURITY, a true, lossless strip of the lock.
+                    if (TryPdfiumStripEncryption(lockedPath, tmpOut, password) && Done()) return true;
+                    // Strategy 2: PdfSharp Import, copying the pages into a fresh document (loses forms
+                    // and bookmarks, but keeps every page).
+                    if (password is null) return TryImportRepairToPath(lockedPath, tmpOut) && Done();
+                    using var src = PdfReader.Open(lockedPath, password, PdfDocumentOpenMode.Import);
+                    using var copy = new PdfDocument();
+                    foreach (var pg in src.Pages) copy.AddPage(pg);
+                    copy.Save(tmpOut);
+                    return Done();
                 });
 
                 if (!ok)
@@ -86,25 +122,43 @@ namespace StealthPDF
                         MessageBoxButton.OK, MessageBoxImage.Error);
                     return;
                 }
+                if (File.Exists(destPath)) File.Delete(destPath);   // the Save dialog already asked to replace it
+                File.Move(tmpOut, destPath);
 
                 SetStatus(string.Format(Loc("Str_Unlock_Done"), System.IO.Path.GetFileName(destPath)));
-                // Offer to open the unlocked copy in a new tab so the user can immediately keep working
-                // with a version that actually allows printing / editing.
+                // Offer to open the unlocked copy in a new tab so the user can keep working with a
+                // version that allows printing and editing.
                 var openIt = StealthDialog.Show(this,
-                    $"Unlocked copy saved:\n{destPath}\n\nOpen the unlocked copy now?",
+                    string.Format(Loc("Str_Unlock_OpenNow"), destPath),
                     "StealthPDF", MessageBoxButton.YesNo, MessageBoxImage.Information);
                 if (openIt == MessageBoxResult.Yes) OpenInNewTab(destPath);
             }
             catch (Exception ex)
             {
-                StealthDialog.Show(this, Loc("Str_Unlock_Failed") + "\n\n" + ex.Message,
-                    "StealthPDF", MessageBoxButton.OK, MessageBoxImage.Error);
+                string msg = ex.Message.IndexOf("invalid", StringComparison.OrdinalIgnoreCase) >= 0
+                    ? Loc("Str_Open_WrongPassword")
+                    : Loc("Str_Unlock_Failed") + "\n\n" + ex.Message;
+                StealthDialog.Show(this, msg, "StealthPDF", MessageBoxButton.OK, MessageBoxImage.Error);
             }
             finally
             {
                 HideBusyOverlay(busy);
-                try { File.Delete(sourcePath); } catch { }
+                TryDelete(snapshot);
+                TryDelete(tmpOut);
             }
+        }
+
+        private static void TryDelete(string? path)
+        {
+            if (string.IsNullOrEmpty(path)) return;
+            try { if (File.Exists(path)) File.Delete(path); } catch { }
+        }
+
+        private static bool SamePath(string a, string? b)
+        {
+            if (string.IsNullOrEmpty(b)) return false;
+            try { return string.Equals(System.IO.Path.GetFullPath(a), System.IO.Path.GetFullPath(b), StringComparison.OrdinalIgnoreCase); }
+            catch { return false; }
         }
     }
 }
