@@ -99,9 +99,7 @@ namespace StealthPDF.Services.Compression
             byte[] bytes = d.Stream.Value;
             if (bytes.Length < 256) return null;             // not worth an entry
 
-            // The dictionary must match too (same filter, size, colour space, soft mask...). Values
-            // that are references compare by object number, so two images with different masks
-            // never merge.
+            // The dictionary must match too (same filter, size, colour space, soft mask...).
             var sb = new StringBuilder();
             foreach (var key in d.Elements.Keys.OrderBy(k => k, StringComparer.Ordinal))
             {
@@ -113,36 +111,56 @@ namespace StealthPDF.Services.Compression
             return hash + "|" + bytes.Length + "|" + sb;
         }
 
-        private static string Describe(PdfItem? item) => item switch
+        // Values that point at streams compare by object number (so two images with different
+        // masks never merge). Small indirect arrays and dictionaries, such as a colour space
+        // [/ICCBased 7 0 R] stored as its own object, compare by content, a few levels deep.
+        private static string Describe(PdfItem? item, int depth = 0)
         {
-            null => "null",
-            PdfReference r => r.ObjectNumber + " " + r.GenerationNumber + " R",
-            PdfArray a => "[" + string.Join(" ", a.Elements.Select(Describe)) + "]",
-            PdfDictionary dd when dd.Stream == null =>
-                "<<" + string.Join(" ", dd.Elements.Keys.OrderBy(k => k, StringComparer.Ordinal).Select(k => k + " " + Describe(dd.Elements[k]))) + ">>",
-            _ => item.ToString() ?? "",
-        };
+            switch (item)
+            {
+                case null: return "null";
+                case PdfReference r:
+                    if (depth < 4 && r.Value is PdfArray ra) return Describe(ra, depth + 1);
+                    if (depth < 4 && r.Value is PdfDictionary rd && rd.Stream == null) return Describe(rd, depth + 1);
+                    return r.ObjectNumber + " " + r.GenerationNumber + " R";
+                case PdfArray a:
+                    return "[" + string.Join(" ", a.Elements.Select(e => Describe(e, depth + 1))) + "]";
+                case PdfDictionary dd when dd.Stream == null:
+                    return "<<" + string.Join(" ", dd.Elements.Keys.OrderBy(k => k, StringComparer.Ordinal)
+                        .Select(k => k + " " + Describe(dd.Elements[k], depth + 1))) + ">>";
+                default:
+                    return item.ToString() ?? "";
+            }
+        }
 
         private static int MergeDuplicates(PdfDocument doc)
         {
-            var canonical = new Dictionary<string, PdfReference>();
-            var replace = new Dictionary<PdfReference, PdfReference>();
-            foreach (var d in Streams(doc))
+            // Several passes: once two colour profiles are merged, the images that used them become
+            // identical too, and so on up the tree. Copies already merged away are skipped.
+            var merged = new HashSet<PdfReference>();
+            for (int pass = 0; pass < 6; pass++)
             {
-                string? key = DedupeKey(d);
-                if (key == null) continue;
-                if (canonical.TryGetValue(key, out var keep)) replace[d.Reference!] = keep;
-                else canonical[key] = d.Reference!;
-            }
-            if (replace.Count == 0) return 0;
+                var canonical = new Dictionary<string, PdfReference>();
+                var replace = new Dictionary<PdfReference, PdfReference>();
+                foreach (var d in Streams(doc))
+                {
+                    if (d.Reference == null || merged.Contains(d.Reference)) continue;
+                    string? key = DedupeKey(d);
+                    if (key == null) continue;
+                    if (canonical.TryGetValue(key, out var keep)) replace[d.Reference] = keep;
+                    else canonical[key] = d.Reference;
+                }
+                if (replace.Count == 0) break;
 
-            // Point every reference to a duplicate at the copy we keep. Unreferenced copies are not
-            // written when the document is saved.
-            var visited = new HashSet<PdfItem>(ReferenceEqualityComparer.Instance);
-            foreach (var obj in doc.Internals.GetAllObjects())
-                Repoint(obj, replace, visited);
-            Repoint(doc.Internals.Catalog, replace, visited);
-            return replace.Count;
+                // Point every reference to a duplicate at the copy we keep. Unreferenced copies are
+                // not written when the document is saved.
+                var visited = new HashSet<PdfItem>(ReferenceEqualityComparer.Instance);
+                foreach (var obj in doc.Internals.GetAllObjects())
+                    Repoint(obj, replace, visited);
+                Repoint(doc.Internals.Catalog, replace, visited);
+                foreach (var r in replace.Keys) merged.Add(r);
+            }
+            return merged.Count;
         }
 
         private static void Repoint(PdfItem? item, Dictionary<PdfReference, PdfReference> map, HashSet<PdfItem> visited)
