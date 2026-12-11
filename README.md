@@ -128,7 +128,7 @@ from the published release.
 
 ## Project naming note
 
-The rename from KillerPDF is complete in code — namespaces, the assembly, the
+The rename from KillerPDF is complete in code: namespaces, the assembly, the
 executable, registry entries, file associations, and all user-facing branding are
 **StealthPDF**. The only remnant is the `kp-` prefix on the icon files
 (`Resources/kp-icon.ico`, `kp-icon.png`) and the site's `kp.css` / `kp.js`, kept

@@ -32,6 +32,17 @@
     <Compile Include="..\Services\SearchService.cs" Link="Services\SearchService.cs" />
     <Compile Include="..\Services\Compression\*.cs" Link="Services\Compression\%(Filename)%(Extension)" />
     <Compile Include="..\Services\Fonts\*.cs" Link="Services\Fonts\%(Filename)%(Extension)" />
+    <Compile Include="..\Services\Stamping\*.cs" Link="Services\Stamping\%(Filename)%(Extension)" />
+    <Compile Include="..\StampModels.cs" Link="StampModels.cs" />
+    <Compile Include="..\Services\Signing\ICertificateProvider.cs" Link="Services\Signing\ICertificateProvider.cs" />
+    <Compile Include="..\Services\Signing\PfxFileCertificateProvider.cs" Link="Services\Signing\PfxFileCertificateProvider.cs" />
+    <Compile Include="..\Services\Signing\StealthCmsSigner.cs" Link="Services\Signing\StealthCmsSigner.cs" />
+    <Compile Include="..\Services\Signing\PdfSigner.cs" Link="Services\Signing\PdfSigner.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- SignedCms / CmsSigner live in System.Security on .NET Framework. -->
+    <Reference Include="System.Security" />
   </ItemGroup>
 
 </Project>

@@ -33,6 +33,7 @@ namespace StealthPDF.Tests
             // Find any installed .ttc face (Cambria Math, MS Gothic, Yu Gothic, ...) and check the rebuilt
             // program starts with a TrueType header that PdfSharpCore accepts.
             string fonts = Environment.GetFolderPath(Environment.SpecialFolder.Fonts);
+            if (string.IsNullOrEmpty(fonts) || !Directory.Exists(fonts)) return;
             var face = Directory.GetFiles(fonts, "*.ttc")
                 .SelectMany(SfntFace.ReadFile)
                 .FirstOrDefault(f => f.IsCollectionMember);

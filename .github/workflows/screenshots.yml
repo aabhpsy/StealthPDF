@@ -1,0 +1,134 @@
+# Builds the app on a Windows runner, opens a sample PDF in each theme and saves
+# screenshots as a downloadable artifact. Run it by hand from the Actions tab
+# (or `gh workflow run screenshots.yml`). It is a smoke test too: if the app
+# fails to start or crashes on open, the job fails and the crash log is uploaded.
+name: Screenshots
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  screenshots:
+    name: App screenshots (Windows)
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up .NET SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Build app (Release)
+        run: |
+          dotnet restore StealthPDF.csproj
+          dotnet build StealthPDF.csproj -c Release --no-restore
+
+      - name: Make a sample PDF
+        shell: pwsh
+        run: |
+          # A small three-page PDF written by hand, so the job needs no extra tools.
+          $pages = @(
+            @('StealthPDF sample document', 'Page one: reading and zoom'),
+            @('Second page', 'Use this page to try stamps and signatures'),
+            @('Third page', 'Merge, split and reorder pages from the sidebar')
+          )
+          $objs = New-Object System.Collections.Generic.List[string]
+          $kids = @()
+          $objs.Add('<< /Type /Catalog /Pages 2 0 R >>')
+          $objs.Add('PAGES')
+          $objs.Add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>')
+          foreach ($p in $pages) {
+            $content = "BT /F1 28 Tf 72 720 Td ($($p[0])) Tj ET BT /F1 14 Tf 72 680 Td ($($p[1])) Tj ET"
+            $objs.Add("<< /Length $($content.Length) >>`nstream`n$content`nendstream")
+            $contentId = $objs.Count
+            $objs.Add("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R >> >> /Contents $contentId 0 R >>")
+            $kids += "$($objs.Count) 0 R"
+          }
+          $objs[1] = "<< /Type /Pages /Kids [$($kids -join ' ')] /Count $($pages.Count) >>"
+          $sb = New-Object System.Text.StringBuilder
+          [void]$sb.Append("%PDF-1.4`n")
+          $offsets = @()
+          for ($i = 0; $i -lt $objs.Count; $i++) {
+            $offsets += $sb.Length
+            [void]$sb.Append("$($i + 1) 0 obj`n$($objs[$i])`nendobj`n")
+          }
+          $xref = $sb.Length
+          [void]$sb.Append("xref`n0 $($objs.Count + 1)`n0000000000 65535 f `n")
+          foreach ($o in $offsets) { [void]$sb.Append(('{0:D10} 00000 n `n' -f $o)) }
+          [void]$sb.Append("trailer`n<< /Size $($objs.Count + 1) /Root 1 0 R >>`nstartxref`n$xref`n%%EOF`n")
+          New-Item -ItemType Directory -Force -Path shots | Out-Null
+          [System.IO.File]::WriteAllText("$PWD\shots\sample.pdf", $sb.ToString(), [System.Text.Encoding]::ASCII)
+
+      - name: Launch the app and capture each theme
+        shell: pwsh
+        run: |
+          Add-Type -AssemblyName System.Drawing
+          Add-Type @'
+          using System;
+          using System.Runtime.InteropServices;
+          public static class Win {
+            [StructLayout(LayoutKind.Sequential)] public struct RECT { public int Left, Top, Right, Bottom; }
+            [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
+            [DllImport("user32.dll")] public static extern bool MoveWindow(IntPtr h, int x, int y, int w, int ht, bool repaint);
+            [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
+            [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
+          }
+          '@
+          [void][Win]::SetProcessDPIAware()
+          $exe = Resolve-Path 'bin\Release\net48\StealthPDF.exe'
+          $pdf = Resolve-Path 'shots\sample.pdf'
+          $key = 'HKCU:\Software\StealthPDF\Settings'
+          New-Item -Force -Path $key | Out-Null
+          $failed = $false
+
+          foreach ($theme in 'Light', 'Dark') {
+            Set-ItemProperty -Path $key -Name Theme -Value $theme
+            $proc = Start-Process -FilePath $exe -ArgumentList "`"$pdf`"" -PassThru
+            $h = [IntPtr]::Zero
+            for ($i = 0; $i -lt 60 -and $h -eq [IntPtr]::Zero; $i++) {
+              Start-Sleep -Milliseconds 500
+              if ($proc.HasExited) { break }
+              $proc.Refresh(); $h = $proc.MainWindowHandle
+            }
+            if ($h -eq [IntPtr]::Zero) {
+              Write-Host "::error::StealthPDF did not show a window in the $theme theme (exited: $($proc.HasExited))"
+              $failed = $true; continue
+            }
+            [void][Win]::MoveWindow($h, 0, 0, 1280, 800, $true)
+            [void][Win]::SetForegroundWindow($h)
+            Start-Sleep -Seconds 6   # let the first page and thumbnails render
+
+            $r = New-Object Win+RECT
+            [void][Win]::GetWindowRect($h, [ref]$r)
+            $w = $r.Right - $r.Left; $ht = $r.Bottom - $r.Top
+            $bmp = New-Object System.Drawing.Bitmap $w, $ht
+            $g = [System.Drawing.Graphics]::FromImage($bmp)
+            $g.CopyFromScreen($r.Left, $r.Top, 0, 0, $bmp.Size)
+            $bmp.Save("$PWD\shots\main-$($theme.ToLower()).png", [System.Drawing.Imaging.ImageFormat]::Png)
+            $g.Dispose(); $bmp.Dispose()
+
+            if ($proc.HasExited) { Write-Host "::error::StealthPDF exited while open in the $theme theme"; $failed = $true }
+            else { Stop-Process -Id $proc.Id -Force; Start-Sleep -Seconds 2 }
+          }
+          if ($failed) { exit 1 }
+
+      - name: Collect crash logs
+        if: always()
+        shell: pwsh
+        run: |
+          $logs = Join-Path $env:LOCALAPPDATA 'StealthPDF\Logs'
+          if (Test-Path $logs) { Copy-Item -Recurse $logs shots\logs }
+
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: stealthpdf-screenshots
+          path: shots/
+          if-no-files-found: warn
