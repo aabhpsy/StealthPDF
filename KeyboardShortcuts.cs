@@ -97,7 +97,7 @@ namespace StealthPDF
             {
                 // A cancellable long operation (OCR, repair) is running behind the busy overlay - offer to
                 // cancel it instead of letting Escape fall through to the app-exit handler below.
-                if (StealthDialog.Show(this, $"Cancel the current {_busyOpLabel}?", "StealthPDF",
+                if (StealthDialog.Show(this, Loc("Str_Busy_CancelPrompt"), "StealthPDF",
                         MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes)
                     _busyCts?.Cancel();
                 e.Handled = true;
