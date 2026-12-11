@@ -47,41 +47,15 @@ jobs:
           dotnet restore StealthPDF.csproj
           dotnet build StealthPDF.csproj -c Release --no-restore
 
-      - name: Make a sample PDF
+      - name: Prepare the sample PDF and screen
         shell: pwsh
         run: |
-          # A small three-page PDF written by hand, so the job needs no extra tools.
-          $pages = @(
-            @('StealthPDF sample document', 'Page one: reading and zoom'),
-            @('Second page', 'Use this page to try stamps and signatures'),
-            @('Third page', 'Merge, split and reorder pages from the sidebar')
-          )
-          $objs = New-Object System.Collections.Generic.List[string]
-          $kids = @()
-          $objs.Add('<< /Type /Catalog /Pages 2 0 R >>')
-          $objs.Add('PAGES')
-          $objs.Add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>')
-          foreach ($p in $pages) {
-            $content = "BT /F1 28 Tf 72 720 Td ($($p[0])) Tj ET BT /F1 14 Tf 72 680 Td ($($p[1])) Tj ET"
-            $objs.Add("<< /Length $($content.Length) >>`nstream`n$content`nendstream")
-            $contentId = $objs.Count
-            $objs.Add("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R >> >> /Contents $contentId 0 R >>")
-            $kids += "$($objs.Count) 0 R"
-          }
-          $objs[1] = "<< /Type /Pages /Kids [$($kids -join ' ')] /Count $($pages.Count) >>"
-          $sb = New-Object System.Text.StringBuilder
-          [void]$sb.Append("%PDF-1.4`n")
-          $offsets = @()
-          for ($i = 0; $i -lt $objs.Count; $i++) {
-            $offsets += $sb.Length
-            [void]$sb.Append("$($i + 1) 0 obj`n$($objs[$i])`nendobj`n")
-          }
-          $xref = $sb.Length
-          [void]$sb.Append("xref`n0 $($objs.Count + 1)`n0000000000 65535 f `n")
-          foreach ($o in $offsets) { [void]$sb.Append(('{0:D10} 00000 n `n' -f $o)) }
-          [void]$sb.Append("trailer`n<< /Size $($objs.Count + 1) /Root 1 0 R >>`nstartxref`n$xref`n%%EOF`n")
+          # build/screenshot-sample.pdf is a three-page sample with a table and English, Nepali,
+          # Japanese and Spanish text (made by build/make-screenshot-sample.py).
           New-Item -ItemType Directory -Force -Path shots | Out-Null
-          [System.IO.File]::WriteAllText("$PWD\shots\sample.pdf", $sb.ToString(), [System.Text.Encoding]::ASCII)
+          Copy-Item build\screenshot-sample.pdf shots\sample.pdf
+          # Runners start at 1024x768; ask for a larger desktop so the window fits.
+          try { Set-DisplayResolution -Width 1920 -Height 1080 -Force -ErrorAction Stop } catch { Write-Host "Could not change the resolution: $_" }
 
       - name: Launch the app and capture each theme
         shell: pwsh
@@ -154,7 +128,8 @@ jobs:
               Save-Shot $b.X $b.Y $b.Width $b.Height "desktop-$($theme.ToLower())"
               $failed = $true; continue
             }
-            [void][Win]::MoveWindow($h, 0, 0, 1280, 800, $true)
+            $sw = [Math]::Min(1440, [System.Windows.Forms.Screen]::PrimaryScreen.Bounds.Width); $sh = [Math]::Min(900, [System.Windows.Forms.Screen]::PrimaryScreen.Bounds.Height - 40)
+            [void][Win]::MoveWindow($h, 0, 0, $sw, $sh, $true)
             [void][Win]::SetForegroundWindow($h)
             Start-Sleep -Seconds 6   # let the first page and thumbnails render
             $r = New-Object Win+RECT
