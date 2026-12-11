@@ -20,12 +20,17 @@ namespace StealthPDF
         // Looks for scanners off the UI thread (asking the TWAIN helper can take a few seconds), then
         // shows the options window. When none is found the window still opens with the "let Windows
         // pick" choice, because the Windows picker can sometimes reach a scanner the list missed.
+        private bool _scanLookup;   // a scanner search is running; a second click waits for it
+
         private async void OpenScanDialog()
         {
+            if (_scanLookup) return;
+            _scanLookup = true;
             SetStatus(Loc("Str_Scan_Looking"));
             System.Collections.Generic.List<(string id, string name)> scanners;
             try { scanners = await System.Threading.Tasks.Task.Run(() => ScannerService.ListScanners()); }
             catch { scanners = new System.Collections.Generic.List<(string id, string name)>(); }
+            _scanLookup = false;
             SetStatus("");
             ShowScanOptions(scanners);
         }

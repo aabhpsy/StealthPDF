@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Text;
+using System.Threading;
 using PdfSharpCore;
 using PdfSharpCore.Drawing;
 using PdfSharpCore.Pdf;
@@ -34,7 +35,7 @@ namespace StealthPDF.Services.Creation
         }
 
         /// <summary>Appends the text as pages to <paramref name="pdf"/>. Returns the number of pages added.</summary>
-        public static int AppendText(PdfDocument pdf, string text, PageSize pageSize)
+        public static int AppendText(PdfDocument pdf, string text, PageSize pageSize, CancellationToken ct = default)
         {
             string mono = FirstInstalled(MonoFonts) ?? SystemFontResolver.Instance.DefaultFontName;
             var font = new XFont(mono, FontSize, XFontStyle.Regular, new XPdfFontOptions(PdfFontEncoding.Unicode));
@@ -64,8 +65,12 @@ namespace StealthPDF.Services.Creation
             try
             {
                 NewPage();
+                double charWidth = gfx!.MeasureString("MMMMMMMMMM", font).Width / 10;
+                int perLine = Math.Max(8, (int)(width / Math.Max(1, charWidth)));
+                int n = 0;
                 foreach (var rawLine in lines)
                 {
+                    if ((++n & 255) == 0) ct.ThrowIfCancellationRequested();
                     XFont lineFont = font;
                     if (rawLine.Length > 0 && TextFontFallback.MissingCount(mono, rawLine) > 0)
                     {
@@ -75,7 +80,7 @@ namespace StealthPDF.Services.Creation
                         lineFont = ff;
                     }
 
-                    foreach (var piece in Wrap(gfx!, rawLine, lineFont, width))
+                    foreach (var piece in Wrap(gfx!, rawLine, lineFont, width, perLine))
                     {
                         if (y + lineHeight > bottom) NewPage();
                         if (piece.Length > 0)
@@ -89,13 +94,14 @@ namespace StealthPDF.Services.Creation
         }
 
         // Splits one line into pieces that fit the width, breaking at the last space when there is one.
-        private static IEnumerable<string> Wrap(XGraphics gfx, string line, XFont font, double width)
+        private static IEnumerable<string> Wrap(XGraphics gfx, string line, XFont font, double width, int perLine)
         {
-            if (line.Length == 0 || gfx.MeasureString(line, font).Width <= width) { yield return line; yield break; }
+            if (line.Length == 0 || (line.Length <= perLine * 2 && gfx.MeasureString(line, font).Width <= width)) { yield return line; yield break; }
             int start = 0;
             while (start < line.Length)
             {
-                int lo = 1, hi = line.Length - start, fit = 1;
+                // Search only around the expected line length, so a one-line 5 MB JSON file stays fast.
+                int lo = 1, hi = Math.Min(line.Length - start, perLine * 2 + 8), fit = 1;
                 while (lo <= hi)
                 {
                     int mid = (lo + hi) / 2;

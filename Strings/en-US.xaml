@@ -588,10 +588,13 @@ You can uninstall via Add/Remove Programs at any time.</sys:String>
     <sys:String x:Key="Str_Create_Skipped">Your PDF is ready, but some files couldn't be added:</sys:String>
     <sys:String x:Key="Str_Create_SkippedMore">and {0} more</sys:String>
     <sys:String x:Key="Str_Create_NeedsOffice">needs Microsoft Office or LibreOffice</sys:String>
-    <sys:String x:Key="Str_Create_OfficeHelp">StealthPDF turns Word, Excel and PowerPoint files into PDF using Microsoft Office or LibreOffice, whichever is on this computer, and nothing is uploaded. LibreOffice is free from libreoffice.org.</sys:String>
+    <sys:String x:Key="Str_Create_OfficeHelp">StealthPDF turns Word, Excel and PowerPoint files into PDF using Microsoft Office or LibreOffice, whichever is on this computer. Your files stay on your computer. LibreOffice is free from libreoffice.org.</sys:String>
     <sys:String x:Key="Str_Create_UnknownType">StealthPDF can't turn this kind of file into a PDF</sys:String>
-    <sys:String x:Key="Str_Create_Protected">it is password protected or damaged</sys:String>
-    <sys:String x:Key="Str_Create_NothingUsable">None of these files could be turned into a PDF.</sys:String>
+    <sys:String x:Key="Str_Create_Protected">password protected or damaged</sys:String>
+    <sys:String x:Key="Str_Create_NothingUsable">None of these files could be turned into a PDF:</sys:String>
+    <sys:String x:Key="Str_Create_TooSlow">it took too long to convert</sys:String>
+    <sys:String x:Key="Str_Create_LoFailed">LibreOffice couldn't open it</sys:String>
+    <sys:String x:Key="Str_Create_TooBig">it's too big to lay out as text</sys:String>
     <sys:String x:Key="Str_Scan_Looking">Looking for scanners…</sys:String>
     <sys:String x:Key="Str_Scan_NoneListed">No scanner showed up in the list. Make sure it is switched on and connected, then press Scan and Windows will let you pick it.</sys:String>
     <sys:String x:Key="Str_Scan_NoneFound">No scanner was found. Connect or install your scanner (WIA or TWAIN), or pick &quot;Choose at scan time...&quot; to use the Windows scanner dialog.</sys:String>

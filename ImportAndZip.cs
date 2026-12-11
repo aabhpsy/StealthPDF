@@ -39,6 +39,14 @@ namespace StealthPDF
             };
             if (dlg.ShowDialog(this) != true) return;
             var files = dlg.FileNames.OrderBy(f => Path.GetFileName(f), StringComparer.CurrentCultureIgnoreCase).ToList();
+            const int MaxCreateFiles = 50;
+            if (files.Count > MaxCreateFiles)
+            {
+                var proceed = StealthDialog.Show(this, string.Format(Loc("Str_Drop_TooMany"), files.Count, MaxCreateFiles),
+                    "StealthPDF", MessageBoxButton.OKCancel);
+                if (proceed != MessageBoxResult.OK) return;
+                files = files.GetRange(0, MaxCreateFiles);
+            }
             if (files.Count == 1 && IsPdfPath(files[0])) { OpenInNewTab(files[0]); return; }
             BuildAndOpenCombined(files, new List<string>(), files.Count == 1 ? Path.GetFileNameWithoutExtension(files[0]) + ".pdf" : "Combined.pdf");
         }
@@ -112,8 +120,8 @@ namespace StealthPDF
         private static bool IsOpenablePath(string p) => IsPdfPath(p) || IsImagePath(p);
 
         // Files that become PDF pages by conversion rather than by opening.
-        private static readonly string[] TextExt = [".txt", ".text", ".md", ".csv", ".tsv", ".log", ".json", ".xml", ".ini", ".cfg", ".yaml", ".yml", ".ps1", ".bat", ".cmd", ".cs", ".py", ".js", ".ts", ".java", ".c", ".cpp", ".h", ".sql", ".sh"];
-        private static readonly string[] OfficeExtList = [".doc", ".docx", ".docm", ".rtf", ".odt", ".htm", ".html", ".wps", ".xls", ".xlsx", ".xlsm", ".xlsb", ".ods", ".ppt", ".pptx", ".pptm", ".pps", ".ppsx", ".odp"];
+        private static readonly string[] TextExt = [".txt", ".text", ".md", ".csv", ".tsv", ".log", ".json", ".xml", ".ini", ".cfg", ".yaml", ".yml", ".ps1", ".bat", ".cmd", ".cs", ".py", ".js", ".java", ".c", ".cpp", ".h", ".sql", ".sh"];
+        private static readonly string[] OfficeExtList = [".doc", ".docx", ".docm", ".rtf", ".odt", ".wps", ".xls", ".xlsx", ".xlsm", ".xlsb", ".ods", ".ppt", ".pptx", ".pptm", ".pps", ".ppsx", ".odp"];
         private static bool IsTextPath(string p)        => TextExt.Any(e => p.EndsWith(e, StringComparison.OrdinalIgnoreCase));
         private static bool IsConvertiblePath(string p) => IsTextPath(p) || StealthPDF.Services.Creation.OfficeConverter.Handles(p);
 
@@ -196,7 +204,7 @@ namespace StealthPDF
             else OpenImagesAsImportedTab([path], Path.GetFileName(path));
         }
 
-        private void OpenSeparately(List<string> found)
+        private async void OpenSeparately(List<string> found)
         {
             if (found.Count > 30)
             {
@@ -207,14 +215,18 @@ namespace StealthPDF
             foreach (var f in found)
             {
                 if (IsPdfPath(f)) OpenInNewTab(f);
-                else if (IsConvertiblePath(f)) BuildAndOpenCombined([f], new List<string>(), Path.GetFileNameWithoutExtension(f) + ".pdf");
+                // One at a time: each conversion opens its own tab and must finish before the next starts.
+                else if (IsConvertiblePath(f)) await BuildAndOpenCombinedAsync([f], new List<string>(), Path.GetFileNameWithoutExtension(f) + ".pdf");
                 else OpenImagesAsImportedTab([f], Path.GetFileName(f));
             }
         }
 
         // Builds one PDF from the files (in order) off the UI thread and opens it as a new unsaved
         // tab. Files that couldn't be used are listed afterwards instead of silently dropped.
-        private async void BuildAndOpenCombined(List<string> found, List<string> tempDirs, string displayName)
+        private async void BuildAndOpenCombined(List<string> found, List<string> tempDirs, string displayName) =>
+            await BuildAndOpenCombinedAsync(found, tempDirs, displayName);
+
+        private async Task BuildAndOpenCombinedAsync(List<string> found, List<string> tempDirs, string displayName)
         {
             var target = BeginTabLoad(out var prev, out bool createdNew);
             bool converting = found.Any(IsConvertiblePath);
@@ -243,13 +255,13 @@ namespace StealthPDF
                 SetTool(_currentTool);
                 RebuildTabStrip();
                 HideBusyOverlay(busy);
-                if (skipped.Count > 0) ShowSkipped(skipped);
+                if (skipped.Count > 0) ShowSkipped(skipped, madePdf: true);
             }
             catch (Exception ex)
             {
                 HideBusyOverlay(busy);
                 AbortTabLoad(target, prev, createdNew);
-                if (skipped.Count > 0) ShowSkipped(skipped);
+                if (skipped.Count > 0) ShowSkipped(skipped, madePdf: false);
                 else StealthDialog.Show(this, Loc("Str_Err_ImportFailed") + "\n" + ex.Message,
                     "StealthPDF", MessageBoxButton.OK, MessageBoxImage.Error);
             }
@@ -260,10 +272,10 @@ namespace StealthPDF
             }
         }
 
-        private void ShowSkipped(List<(string file, string reason)> skipped)
+        private void ShowSkipped(List<(string file, string reason)> skipped, bool madePdf)
         {
             var lines = skipped.Take(12).Select(s => "\u2022 " + Path.GetFileName(s.file) + ": " + s.reason);
-            string msg = Loc("Str_Create_Skipped") + "\n\n" + string.Join("\n", lines);
+            string msg = Loc(madePdf ? "Str_Create_Skipped" : "Str_Create_NothingUsable") + "\n\n" + string.Join("\n", lines);
             if (skipped.Count > 12) msg += "\n" + string.Format(Loc("Str_Create_SkippedMore"), skipped.Count - 12);
             if (skipped.Any(s => s.reason == Loc("Str_Create_NeedsOffice"))) msg += "\n\n" + Loc("Str_Create_OfficeHelp");
             StealthDialog.Show(this, msg, Loc("Str_Create_Title"), MessageBoxButton.OK, MessageBoxImage.Information);
@@ -316,7 +328,9 @@ namespace StealthPDF
                     }
                     else if (IsTextPath(f))
                     {
-                        StealthPDF.Services.Creation.TextToPdf.AppendText(outPdf, StealthPDF.Services.Creation.TextToPdf.ReadText(f), pageSize);
+                        // About 4,000 pages of text. Anything bigger is a log or data dump, not a document.
+                        if (new FileInfo(f).Length > 20L * 1024 * 1024) { skipped.Add((f, R("Str_Create_TooBig", "it's too big to lay out as text"))); continue; }
+                        StealthPDF.Services.Creation.TextToPdf.AppendText(outPdf, StealthPDF.Services.Creation.TextToPdf.ReadText(f), pageSize, ct);
                     }
                     else if (StealthPDF.Services.Creation.OfficeConverter.Handles(f))
                     {
@@ -326,7 +340,13 @@ namespace StealthPDF
                             string? err = StealthPDF.Services.Creation.OfficeConverter.Convert(f, tmp, ct);
                             if (err != null)
                             {
-                                skipped.Add((f, err == "NO_CONVERTER" ? R("Str_Create_NeedsOffice", "needs Microsoft Office or LibreOffice") : err));
+                                skipped.Add((f, err switch
+                                {
+                                    StealthPDF.Services.Creation.OfficeConverter.NoConverter => R("Str_Create_NeedsOffice", "needs Microsoft Office or LibreOffice"),
+                                    StealthPDF.Services.Creation.OfficeConverter.TookTooLong => R("Str_Create_TooSlow", "it took too long to convert"),
+                                    StealthPDF.Services.Creation.OfficeConverter.LibreOfficeFailed => R("Str_Create_LoFailed", "LibreOffice couldn't open it"),
+                                    _ => err
+                                }));
                                 continue;
                             }
                             using var src = PdfReader.Open(tmp, PdfDocumentOpenMode.Import);
