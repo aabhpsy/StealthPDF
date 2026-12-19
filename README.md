@@ -17,6 +17,8 @@ StealthPDF is a free and open-source PDF editor for Windows. It can view, annota
 - Full-text search with highlighted results and drag-select text copy.
 - Outline/bookmark navigation and clickable links.
 - Fit to Width, Fit Page, zoom presets, mouse-wheel zoom, and full-screen mode.
+- Dark pages for reading at night (View > Dark pages, Ctrl+Shift+D): light text on dark paper, photos untouched, files saved and printed unchanged.
+
 - Recent files on the start screen and Open menu.
 
 ### Menus, toolbar, and shortcuts

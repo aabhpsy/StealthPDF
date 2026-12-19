@@ -136,7 +136,7 @@ namespace StealthPDF
 
             var tile = new Border
             {
-                Background        = Brushes.White,
+                Background        = DarkPaper.Paper,
                 VerticalAlignment = VerticalAlignment.Top,
                 Margin            = new Thickness(0, 0, 12, 12),
                 Child             = grid,
@@ -206,7 +206,7 @@ namespace StealthPDF
                     Width      = _continuousPageW,
                     Height     = slotH,
                     Margin     = new Thickness(0, 0, 0, 12),
-                    Background = Brushes.White,   // empty-page scaffold while the bitmap streams in (not a dark box)
+                    Background = DarkPaper.Paper,   // empty-page scaffold while the bitmap streams in (not a dark box)
                     Tag = i,
                     Child = slotGrid
                 };
@@ -255,6 +255,7 @@ namespace StealthPDF
             var rotations = new Dictionary<int, int>(_pageRotations);
 
             var session = _active;
+            bool dark = DarkPaper.Enabled;   // the look this pass draws in; a toggle starts a new pass
             await System.Threading.Tasks.Task.Run(() =>
             {
                 Docnet.Core.Readers.IDocReader? docReader = null;
@@ -284,6 +285,7 @@ namespace StealthPDF
                         int h = pr.GetPageHeight();
                         var raw = pr.GetImage();
                         if (w <= 0 || h <= 0 || raw is null) continue;
+                        if (dark) DarkPaper.Apply(raw, w, h, DarkPaper.PictureRects(currentFile, i, w, h));
                         if (rot != 0)
                             (raw, w, h) = RotateBitmap(raw, w, h, rot);
 
@@ -301,7 +303,7 @@ namespace StealthPDF
                             int ddw = Math.Max(1, (int)Math.Round(targetW));
                             int ddh = Math.Max(1, (int)Math.Round(targetW * fh / fw));
                             var bmp = BuildScaledBitmap(fw, fh, bytes, ddw, ddh);
-                            CacheRender(session, fi, renderW, prot, bmp);
+                            if (dark == DarkPaper.Enabled) CacheRender(session, fi, renderW, prot, bmp);
                             SetContinuousSlot(fi, bmp);
                         });
                     }
@@ -326,7 +328,7 @@ namespace StealthPDF
             pageImg.Source  = bmp;
             pageImg.Width   = dipW;
             pageImg.Height  = dipH;
-            slot.Background = Brushes.White;
+            slot.Background = DarkPaper.Paper;
 
             // Size the slot and overlay from the ACTUAL rendered page so a cropped page (which renders
             // shorter than its MediaBox estimate) fills its slot with no white bars.
@@ -414,6 +416,8 @@ namespace StealthPDF
                     width  = pageReader.GetPageWidth();
                     height = pageReader.GetPageHeight();
                     var rawBytes = pageReader.GetImage();
+                    if (DarkPaper.Enabled && rawBytes != null && width > 0 && height > 0)
+                        DarkPaper.Apply(rawBytes, width, height, DarkPaper.PictureRects(_currentFile, pageIndex, width, height));
                     // The temp file has /Rotate stripped so Docnet renders unrotated (no clipping); rotate
                     // the pixel buffer to match the visual.
                     if (pgRot != 0)
@@ -599,8 +603,10 @@ namespace StealthPDF
             RemoveSecondaryTilesNotIn(keepPages);
 
             string currentFile = _currentFile;
+            bool dark = DarkPaper.Enabled;   // the look this pass draws in; a toggle starts a new pass
 
             // Collect rotations on the UI thread before the background task.
+
             var secRotations = new Dictionary<int, int>();
             for (int i = primaryPageIdx + 1; i < limit; i++)
                 if (_pageRotations.TryGetValue(i, out int r) && r != 0)
@@ -652,6 +658,7 @@ namespace StealthPDF
                             int h = pageReader.GetPageHeight();
                             var rawBytes = pageReader.GetImage();
                             if (w <= 0 || h <= 0 || rawBytes is null) continue;
+                            if (dark) DarkPaper.Apply(rawBytes, w, h, DarkPaper.PictureRects(currentFile, i, w, h));
                             if (rot != 0)
                                 (rawBytes, w, h) = RotateBitmap(rawBytes, w, h, rot);
 
@@ -666,7 +673,8 @@ namespace StealthPDF
                                     int ddw = Math.Max(1, (int)Math.Round(primaryDipW));
                                     int ddh = Math.Max(1, (int)Math.Round(primaryDipW * ph / pw));
                                     var bmp = BuildScaledBitmap(pw, ph, bytes, ddw, ddh);
-                                    CacheRender(session, pi, tileBucket, prot, bmp);
+                                    if (dark == DarkPaper.Enabled) CacheRender(session, pi, tileBucket, prot, bmp);
+
                                     AddSecondaryTile(pi, bmp, primaryDipW);
                                 });
                             }
@@ -730,7 +738,7 @@ namespace StealthPDF
 
             var tile = new Border
             {
-                Background = Brushes.White,
+                Background = DarkPaper.Paper,
                 VerticalAlignment = VerticalAlignment.Top,
                 Margin = new Thickness(0, 0, 12, 12),
                 Child = pageGrid
