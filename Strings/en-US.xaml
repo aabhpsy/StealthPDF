@@ -137,6 +137,30 @@
     <sys:String x:Key="Str_Menu_Tools_Ocr">Recognize text (OCR)</sys:String>
     <sys:String x:Key="Str_Menu_Tools_Compress">Compress PDF…</sys:String>
     <sys:String x:Key="Str_Menu_Tools_Unlock">Remove password…</sys:String>
+    <sys:String x:Key="Str_Menu_Tools_HiddenInfo">Remove hidden info…</sys:String>
+    <sys:String x:Key="Str_Hidden_Title">Remove hidden info</sys:String>
+    <sys:String x:Key="Str_Hidden_Intro">This PDF carries information you can't see on the pages. Pick what to take out, then save a clean copy to share.</sys:String>
+    <sys:String x:Key="Str_Hidden_NoneFound">No hidden info was found in this PDF. You can still save a copy.</sys:String>
+    <sys:String x:Key="Str_Hidden_Found">{0} found.</sys:String>
+    <sys:String x:Key="Str_Hidden_NoneOfThese">None found.</sys:String>
+    <sys:String x:Key="Str_Hidden_Details">Author, title and other details</sys:String>
+    <sys:String x:Key="Str_Hidden_Details_Hint">Who made it, the software used, dates and keywords, including details stored inside pictures.</sys:String>
+    <sys:String x:Key="Str_Hidden_Attachments">Attached files</sys:String>
+    <sys:String x:Key="Str_Hidden_Attachments_Hint">Files tucked inside the PDF, which travel with it when you share it.</sys:String>
+    <sys:String x:Key="Str_Hidden_Scripts">Scripts and automatic actions</sys:String>
+    <sys:String x:Key="Str_Hidden_Scripts_Hint">Code that runs when the PDF opens or a box is clicked. Calculations in forms stop working without it.</sys:String>
+    <sys:String x:Key="Str_Hidden_EditorData">Editor leftovers</sys:String>
+    <sys:String x:Key="Str_Hidden_EditorData_Hint">Private data other apps leave behind, and small page previews.</sys:String>
+    <sys:String x:Key="Str_Hidden_Comments">Comments and markup</sys:String>
+    <sys:String x:Key="Str_Hidden_Comments_Hint">Notes, highlights, drawings and stamps added as comments. Links and form fields stay.</sys:String>
+    <sys:String x:Key="Str_Hidden_Note">Your open PDF and the original file are not changed. The clean copy is saved where you choose.</sys:String>
+    <sys:String x:Key="Str_Hidden_Go">Save clean copy…</sys:String>
+    <sys:String x:Key="Str_Hidden_NothingPicked">Nothing was picked, so no copy was saved.</sys:String>
+    <sys:String x:Key="Str_Hidden_PickOtherName">Pick a different name, so the clean copy doesn't replace the PDF you have open.</sys:String>
+    <sys:String x:Key="Str_Hidden_Done">Saved clean copy {0}</sys:String>
+    <sys:String x:Key="Str_Hidden_DoneLong">Took out {0} hidden items and saved {1}. Share this copy instead of the original.</sys:String>
+    <sys:String x:Key="Str_Hidden_Failed">Couldn't check or clean this PDF: {0}</sys:String>
+
     <sys:String x:Key="Str_Menu_Tools_Merge">Combine PDFs…</sys:String>
     <sys:String x:Key="Str_Menu_Tools_Split">Extract pages…</sys:String>
     <sys:String x:Key="Str_Menu_Tools_Crop">Crop Tool</sys:String>
@@ -833,7 +857,16 @@ You can uninstall via Add/Remove Programs at any time.</sys:String>
     <sys:String x:Key="Str_Guide_Unlock_S2">Choose Remove password.</sys:String>
     <sys:String x:Key="Str_Guide_Unlock_S3">Pick a name for the unlocked copy and save it.</sys:String>
     <sys:String x:Key="Str_Guide_Unlock_Tip">Everything happens on your computer, so you never need to upload a private document to a website to unlock it.</sys:String>
+    <sys:String x:Key="Str_Guide_HiddenInfo_Title">Remove hidden info before sharing</sys:String>
+    <sys:String x:Key="Str_Guide_HiddenInfo_What">Take out the author's name, software, dates, attached files and scripts a PDF carries without showing them.</sys:String>
+    <sys:String x:Key="Str_Guide_HiddenInfo_Where">Tools &gt; Remove hidden info…</sys:String>
+    <sys:String x:Key="Str_Guide_HiddenInfo_S1">Open the PDF you want to share and choose Remove hidden info.</sys:String>
+    <sys:String x:Key="Str_Guide_HiddenInfo_S2">StealthPDF checks the file and shows how much of each kind it found.</sys:String>
+    <sys:String x:Key="Str_Guide_HiddenInfo_S3">Tick what to take out. Comments stay unless you tick them.</sys:String>
+    <sys:String x:Key="Str_Guide_HiddenInfo_S4">Choose where to save the clean copy. Your original stays as it is.</sys:String>
+    <sys:String x:Key="Str_Guide_HiddenInfo_Tip">Text on the pages is not touched. To hide words that show on a page, they have to be removed from the page itself.</sys:String>
     <sys:String x:Key="Str_Guide_Ocr_Title">Copy text from scans (OCR)</sys:String>
+
     <sys:String x:Key="Str_Guide_Ocr_What">Read the words in scanned pages and pictures, so you can copy or search them.</sys:String>
     <sys:String x:Key="Str_Guide_Ocr_Where">Tools &gt; Recognize text (OCR), or the toolbar button shown here. The small arrow next to it has more choices.</sys:String>
     <sys:String x:Key="Str_Guide_Ocr_S1">Open a scanned PDF.</sys:String>

@@ -1153,6 +1153,8 @@
                         <MenuItem Header="{DynamicResource Str_Menu_Tools}" WindowChrome.IsHitTestVisibleInChrome="True">
                             <MenuItem Header="{DynamicResource Str_Menu_Tools_Compress}" Click="Compress_Click"/>
                             <MenuItem Header="{DynamicResource Str_Menu_Tools_Unlock}" Click="RemovePassword_Click"/>
+                            <MenuItem Header="{DynamicResource Str_Menu_Tools_HiddenInfo}" Click="RemoveHiddenInfo_Click"/>
+
                             <Separator/>
                             <MenuItem x:Name="MenuTools_Ocr" Header="{DynamicResource Str_Menu_Tools_Ocr}" SubmenuOpened="OcrToolsMenu_Opened">
                                 <MenuItem Header="{DynamicResource Str_Menu_Tools_OcrPage}" Click="Ocr_Click"/>
