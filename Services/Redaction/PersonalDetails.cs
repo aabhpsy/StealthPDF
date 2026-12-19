@@ -43,7 +43,9 @@ namespace StealthPDF.Services.Redaction
         private static readonly Regex EmailRx = new(@"(?<![\w.+-])[A-Za-z0-9][A-Za-z0-9._%+-]*@[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)*\.[A-Za-z]{2,}", Opts);
         private static readonly Regex UrlRx = new(@"(?<![\w@])(?:https?://|www\.)[^\s<>""]+", Opts | RegexOptions.IgnoreCase);
         // Runs of digits that may be split by spaces, dashes or dots (cards, phones).
-        private static readonly Regex DigitRunRx = new(@"(?<![\w])\+?\(?\d[\d\s().\-]{5,}\d(?![\w])", Opts);
+        // Digits split by single spaces, dashes, dots or brackets; at most 24 characters, so columns of
+        // figures don't join into one "number".
+        private static readonly Regex DigitRunRx = new(@"(?<![\w])\+?\(?\d(?:[\d().\-]| (?=[\d(])){5,22}\d(?![\w])", Opts);
         private static readonly Regex IbanRx = new(@"(?<![A-Za-z0-9])[A-Z]{2}\d{2}(?:[ ]?[A-Z0-9]){11,30}(?![A-Za-z0-9])", Opts);
         private const string Month = @"(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)";
         private static readonly Regex DateRx = new(
@@ -62,14 +64,12 @@ namespace StealthPDF.Services.Redaction
 
             if ((kinds & DetailKind.Words) != 0 && words is not null)
             {
+                // Whole words only ("Ram" doesn't match inside "program"), any spacing between them.
                 foreach (var w in words.Select(x => x?.Trim()).Where(x => !string.IsNullOrEmpty(x)).Distinct(StringComparer.OrdinalIgnoreCase))
                 {
-                    int at = 0;
-                    while ((at = text.IndexOf(w!, at, StringComparison.OrdinalIgnoreCase)) >= 0)
-                    {
-                        hits.Add(new DetailHit(at, w!.Length, DetailKind.Words));
-                        at += w.Length;
-                    }
+                    string pattern = string.Join(@"\s+", Regex.Split(w!, @"\s+").Select(Regex.Escape));
+                    foreach (Match m in Regex.Matches(text, @"(?<![\p{L}\d])" + pattern + @"(?![\p{L}\d])", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant))
+                        hits.Add(new DetailHit(m.Index, m.Length, DetailKind.Words));
                 }
             }
             if ((kinds & DetailKind.Email) != 0)
@@ -139,8 +139,9 @@ namespace StealthPDF.Services.Redaction
         {
             if (digits.Length < 7 || digits.Length > 15) return false;
             // 2026-12-19 and the like are dates, whether or not dates are being looked for.
-            var asDate = DateRx.Match(run);
-            if (asDate.Success && asDate.Index == 0 && asDate.Length == run.Length) return false;
+            if (DateRx.IsMatch(run)) return false;
+            // Money in columns (1 500.00 2 300.00) rather than a phone.
+            if (Regex.IsMatch(run, @"\.\d{2}(?: |$)")) return false;
             // Plain numbers with no separators and no + are more often amounts or reference numbers.
             bool separated = run.Any(c => c == ' ' || c == '-' || c == '.' || c == '(' ) || run.StartsWith("+");
             if (!separated && digits.Length < 10) return false;

@@ -67,6 +67,20 @@ namespace StealthPDF.Tests
         }
 
         [Fact]
+        public void TypedWords_AreWholeWords_WithAnySpacing()
+        {
+            Assert.Empty(Found("a program here", DetailKind.Words, "ram"));
+            Assert.Equal(new[] { "Aabhash  Ghimire" }, Found("By Aabhash  Ghimire.", DetailKind.Words, "aabhash ghimire"));
+        }
+
+        [Fact]
+        public void StatementColumns_AreNotPhones()
+        {
+            Assert.Empty(Found("1 500.00 2 300.00", DetailKind.Phone));
+            Assert.Empty(Found("Paid 2026-12-19 12:30 today", DetailKind.Phone));
+        }
+
+        [Fact]
         public void OverlapsKeepTheLongest()
         {
             // The card number contains runs that could pass for a phone; only the card is kept.
