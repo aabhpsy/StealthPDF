@@ -58,7 +58,7 @@ namespace StealthPDF
                 job = await Task.Run(() => RedactionJob.Prepare(src, working));
                 SetStatus("");
 
-                var chosen = ShowRedactDialog(job, out bool hiddenDetails);
+                var chosen = ShowRedactDialog(job, out bool hiddenDetails, out var allFound);
                 if (chosen is null) return;
                 if (chosen.Count == 0) { SetStatus(Loc("Str_Redact_NothingPicked")); return; }
 
@@ -86,8 +86,9 @@ namespace StealthPDF
                     var j = job;
                     var opts = new RedactOptions { HiddenDetails = hiddenDetails };
                     result = await Task.Run(() => j.Apply(tmpOut, chosen, RenderForRedaction, opts,
-                        (cur, tot) => Dispatcher.BeginInvoke(new Action(() => UpdateFlattenProgress(overlay, cur, tot)))));
-                    File.Copy(tmpOut, dst, overwrite: true);
+                        (cur, tot) => Dispatcher.BeginInvoke(new Action(() => UpdateFlattenProgress(overlay, cur, tot))), allFound));
+                    // Only a copy that passed the read-back reaches the chosen name.
+                    if (result.Checked) File.Copy(tmpOut, dst, overwrite: true);
                 }
                 finally
                 {
@@ -95,13 +96,14 @@ namespace StealthPDF
                     try { File.Delete(tmpOut); } catch { }
                 }
 
-                SetStatus(string.Format(Loc("Str_Redact_Done"), Path.GetFileName(dst)));
                 if (!result.Checked)
                 {
-                    StealthDialog.Show(this, string.Format(Loc("Str_Redact_CheckFailed"), Path.GetFileName(dst)),
+                    SetStatus("");
+                    StealthDialog.Show(this, Loc("Str_Redact_CheckFailed"),
                         Loc("Str_Redact_Title"), MessageBoxButton.OK, MessageBoxImage.Warning);
                     return;
                 }
+                SetStatus(string.Format(Loc("Str_Redact_Done"), Path.GetFileName(dst)));
                 var open = StealthDialog.Show(this,
                     string.Format(Loc("Str_Redact_DoneLong"), result.Areas, result.Pages, Path.GetFileName(dst)),
                     Loc("Str_Redact_Title"), MessageBoxButton.YesNo, MessageBoxImage.Information);
@@ -121,9 +123,11 @@ namespace StealthPDF
         }
 
         // The dialog: what to look for, what was found, and the go-ahead. Null when closed.
-        private List<RedactionMatch>? ShowRedactDialog(RedactionJob job, out bool hiddenDetails)
+        private List<RedactionMatch>? ShowRedactDialog(RedactionJob job, out bool hiddenDetails, out List<RedactionMatch> allFound)
         {
             hiddenDetails = true;
+            var lastFound = new List<RedactionMatch>();
+            bool closed = false;
             var primary = (System.Windows.Media.Brush)FindResource("TextPrimary");
             var dlg = new Window
             {
@@ -198,10 +202,13 @@ namespace StealthPDF
                 if (k == DetailKind.None) { summary.Text = Loc("Str_Redact_NothingToFind"); return; }
 
                 findBtn.IsEnabled = false;
+                goBtn.IsEnabled = false;   // the list is being replaced
                 summary.Text = Loc("Str_Redact_Searching");
                 try
                 {
-                    var found = await Task.Run(() => job.Find(k, typed));
+                    var found = await Task.Run(() => job.Find(k, typed, () => closed));
+                    if (closed) return;
+                    lastFound = found;
                     rows.Clear();
                     list.Items.Clear();
                     foreach (var m in found)
@@ -223,7 +230,7 @@ namespace StealthPDF
                 {
                     summary.Text = string.Format(Loc("Str_Redact_Failed"), ex.Message);
                 }
-                finally { findBtn.IsEnabled = true; }
+                finally { findBtn.IsEnabled = true; goBtn.IsEnabled = true; }
             };
 
             List<RedactionMatch>? result = null;
@@ -234,7 +241,9 @@ namespace StealthPDF
                 dlg.DialogResult = true;
             };
             bool ok = dlg.ShowDialog() == true;
+            closed = true;
             hiddenDetails = hidden.IsChecked == true;
+            allFound = lastFound;
             return ok ? result : null;
         }
 

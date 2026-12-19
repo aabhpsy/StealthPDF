@@ -172,6 +172,8 @@ namespace StealthPDF.Tests
             using var job = RedactionJob.Prepare(src, Path.Combine(_dir, "work.pdf"));
             var found = job.Find(DetailKind.Phone, null);
             Assert.Single(found);
+            // Measured from the crop box's left edge (50), not the page's: the number starts near x 188.
+            Assert.InRange(found[0].Boxes[0].X, 0.24, 0.29);
             int asked = 0;
             byte[]? Render(string p, int i, int w, int h) { asked++; Assert.Equal(512, w); Assert.Equal(692, h); return new byte[w * h * 4]; }
             string dst = Path.Combine(_dir, "out.pdf");
@@ -214,6 +216,75 @@ namespace StealthPDF.Tests
             job.Apply(dst, found, Blank, new RedactOptions { Dpi = 72, HiddenDetails = true });
             using var doc = PdfReader.Open(dst, PdfDocumentOpenMode.Import);
             Assert.True(string.IsNullOrEmpty(doc.Info.Title));
+        }
+
+        [Fact]
+        public void SharedResources_DontKeepTheRedrawnPagesDrawing()
+        {
+            // Two pages share one resources dictionary; each draws its own form with text.
+            string path = Path.Combine(_dir, "shared.pdf");
+            var doc = new PdfDocument();
+            var font = new PdfDictionary(doc);
+            font.Elements["/Type"] = new PdfName("/Font");
+            font.Elements["/Subtype"] = new PdfName("/Type1");
+            font.Elements["/BaseFont"] = new PdfName("/Helvetica");
+            doc.Internals.AddObject(font);
+            PdfDictionary Form(string text)
+            {
+                var fonts = new PdfDictionary(doc);
+                fonts.Elements["/F1"] = font.Reference;
+                var res = new PdfDictionary(doc);
+                res.Elements["/Font"] = fonts;
+                var f = new PdfDictionary(doc);
+                f.Elements["/Type"] = new PdfName("/XObject");
+                f.Elements["/Subtype"] = new PdfName("/Form");
+                f.Elements["/BBox"] = new PdfArray(doc, new PdfInteger(0), new PdfInteger(0), new PdfInteger(612), new PdfInteger(792));
+                f.Elements["/Resources"] = res;
+                f.CreateStream(Encoding.ASCII.GetBytes($"BT /F1 12 Tf 150 600 Td ({text}) Tj ET"));
+                doc.Internals.AddObject(f);
+                return f;
+            }
+            var xo = new PdfDictionary(doc);
+            xo.Elements["/Fm1"] = Form("Secret alpha").Reference;
+            xo.Elements["/Fm2"] = Form("Public beta").Reference;
+            var shared = new PdfDictionary(doc);
+            shared.Elements["/XObject"] = xo;
+            doc.Internals.AddObject(shared);
+            foreach (var name in new[] { "/Fm1", "/Fm2" })
+            {
+                var page = doc.AddPage();
+                page.Elements["/Resources"] = shared.Reference;
+                var c = new PdfDictionary(doc);
+                c.CreateStream(Encoding.ASCII.GetBytes($"{name} Do"));
+                doc.Internals.AddObject(c);
+                page.Elements["/Contents"] = c.Reference;
+            }
+            doc.Save(path);
+
+            using var job = RedactionJob.Prepare(path, Path.Combine(_dir, "work.pdf"));
+            var found = job.Find(DetailKind.Words, new[] { "alpha" });
+            Assert.Equal(0, Assert.Single(found).Page);
+            string dst = Path.Combine(_dir, "out.pdf");
+            var r = job.Apply(dst, found, Blank, new RedactOptions { Dpi = 72 }, null, found);
+            Assert.True(r.Checked);
+            Assert.DoesNotContain("alpha", AllStreams(dst));
+            Assert.Equal("Public beta", PageText(dst, 1));
+        }
+
+        [Fact]
+        public void TextCroppedOutOfView_IsRemovedToo()
+        {
+            // The address sits above the visible area, so it has no box, but it's still in the file.
+            string src = MakePdf("crop.pdf", new[] { "Mail jo@example.com" },
+                crop: new PdfRectangle(new PdfSharpCore.Drawing.XPoint(0, 0), new PdfSharpCore.Drawing.XPoint(612, 400)));
+            using var job = RedactionJob.Prepare(src, Path.Combine(_dir, "work.pdf"));
+            var m = Assert.Single(job.Find(DetailKind.Email, null));
+            Assert.Empty(m.Boxes);
+            string dst = Path.Combine(_dir, "out.pdf");
+            var r = job.Apply(dst, new[] { m }, Blank, new RedactOptions { Dpi = 72 });
+            Assert.Equal(1, r.Pages);
+            Assert.True(r.Checked);
+            Assert.DoesNotContain("jo@example.com", AllStreams(dst));
         }
 
         [Fact]

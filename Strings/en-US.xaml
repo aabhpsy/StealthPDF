@@ -154,7 +154,7 @@
     <sys:String x:Key="Str_Redact_Found">Found {0} to remove on {1} pages. Untick any you want to keep. Double-click one to see its page.</sys:String>
     <sys:String x:Key="Str_Redact_Row">Page {0} · {1} · {2}</sys:String>
     <sys:String x:Key="Str_Redact_Hidden">Also remove document properties, attached files and scripts</sys:String>
-    <sys:String x:Key="Str_Redact_Note">Pages with something removed are redrawn as pictures with black boxes, so their text can't be selected or searched afterwards (Recognize text can bring that back). Drawings and notes you haven't saved aren't included. Your open PDF and the original file are not changed.</sys:String>
+    <sys:String x:Key="Str_Redact_Note">Pages with something removed are redrawn as pictures with black boxes, so their text can't be selected or searched afterwards (Recognize text can bring that back). Words typed into form fields and on scans without text aren't searched. Drawings and notes you haven't saved aren't included. Your open PDF and the original file are not changed.</sys:String>
     <sys:String x:Key="Str_Redact_Go">Remove and save copy…</sys:String>
     <sys:String x:Key="Str_Redact_Preparing">Getting ready to redact…</sys:String>
     <sys:String x:Key="Str_Redact_Working">Redacting</sys:String>
@@ -162,7 +162,7 @@
     <sys:String x:Key="Str_Redact_PickOtherName">Pick a different name, so the redacted copy doesn't replace the PDF you have open.</sys:String>
     <sys:String x:Key="Str_Redact_Done">Saved redacted copy {0}</sys:String>
     <sys:String x:Key="Str_Redact_DoneLong">Removed {0} areas on {1} pages and saved {2}. The copy was read back and no text is left on those pages. Open it now?</sys:String>
-    <sys:String x:Key="Str_Redact_CheckFailed">{0} was saved, but reading it back found text still on a redrawn page. Don't share it. Try again, and if it keeps happening, please report it.</sys:String>
+    <sys:String x:Key="Str_Redact_CheckFailed">The redacted copy was read back and some of the removed text was still in it, so it wasn't saved. Please report this PDF's problem on GitHub (without sharing the PDF) so it can be fixed.</sys:String>
     <sys:String x:Key="Str_Redact_Failed">Couldn't redact this PDF: {0}</sys:String>
     <sys:String x:Key="Str_Menu_Tools_Ocr">Recognize text (OCR)</sys:String>
     <sys:String x:Key="Str_Menu_Tools_Compress">Compress PDF…</sys:String>

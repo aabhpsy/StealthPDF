@@ -7,6 +7,8 @@ using System.IO.Compression;
 using System.Windows;
 using PdfSharpCore.Pdf;
 using PdfSharpCore.Pdf.Advanced;
+using PdfSharpCore.Pdf.Content;
+using PdfSharpCore.Pdf.Content.Objects;
 using PdfSharpCore.Pdf.IO;
 using StealthPDF.Services.Compression;
 using PigDoc = UglyToad.PdfPig.PdfDocument;
@@ -68,10 +70,15 @@ namespace StealthPDF.Services.Redaction
             {
                 for (int i = 0; i < doc.PageCount; i++)
                 {
-                    int r = ((doc.Pages[i].Rotate % 360) + 360) % 360;
+                    // Only quarter turns are valid; anything else is read as the nearest one.
+                    int r = (((int)Math.Round(doc.Pages[i].Elements.GetInteger("/Rotate") / 90.0) * 90 % 360) + 360) % 360;
                     if (r != 0) rotations[i] = r;
-                    doc.Pages[i].Rotate = 0;
+                    doc.Pages[i].Elements.Remove("/Rotate");
                 }
+                // PdfSharpCore copies inherited page settings down to each page but leaves them on the
+                // page tree's root too, where shared resources of a redrawn page would stay reachable.
+                if (doc.Internals.Catalog.Elements.GetDictionary("/Pages") is { } root)
+                    foreach (var k in new[] { "/Resources", "/MediaBox", "/CropBox", "/Rotate" }) root.Elements.Remove(k);
                 doc.Save(workingPath);
                 return new RedactionJob(workingPath, rotations, doc.PageCount);
             }
@@ -103,7 +110,7 @@ namespace StealthPDF.Services.Redaction
                 {
                     if (string.IsNullOrEmpty(w.Text)) continue;
                     if (sb.Length > 0) { sb.Append(' '); charBox.Add(null); }
-                    var wb = w.BoundingBox;
+                    var wb = Bounds(w.BoundingBox);
                     var letters = w.Letters;
                     int lettersLen = letters.Sum(l => l.Value?.Length ?? 0);
                     if (lettersLen == w.Text.Length)
@@ -111,16 +118,16 @@ namespace StealthPDF.Services.Redaction
                         // Each letter's own left and right, with the word's height, so part of a word can go.
                         foreach (var l in letters)
                         {
-                            var g = l.GlyphRectangle;
-                            double left = Math.Min(g.Left, g.Right), right = Math.Max(g.Left, g.Right);
+                            var g = Bounds(l.GlyphRectangle);
+                            double left = g.l, right = g.r;
                             if (right - left < 0.01) { left = l.StartBaseLine.X; right = l.EndBaseLine.X; }
                             for (int k = 0; k < (l.Value?.Length ?? 0); k++)
-                                charBox.Add((Math.Min(left, right), wb.Bottom, Math.Max(left, right), wb.Top));
+                                charBox.Add((Math.Min(left, right), wb.b, Math.Max(left, right), wb.t));
                         }
                     }
                     else
                     {
-                        for (int k = 0; k < w.Text.Length; k++) charBox.Add((wb.Left, wb.Bottom, wb.Right, wb.Top));
+                        for (int k = 0; k < w.Text.Length; k++) charBox.Add((wb.l, wb.b, wb.r, wb.t));
                     }
                     sb.Append(w.Text);
                 }
@@ -129,11 +136,26 @@ namespace StealthPDF.Services.Redaction
                 {
                     var m = new RedactionMatch { Page = p, Kind = hit.Kind, Text = text.Substring(hit.Start, hit.Length) };
                     foreach (var line in Lines(charBox, hit.Start, hit.End))
-                        m.Boxes.Add(ToFraction(line, pw, ph));
-                    if (m.Boxes.Count > 0) found.Add(m);
+                    {
+                        var f = ToFraction(line, pw, ph);
+                        if (!f.IsEmpty) m.Boxes.Add(f);
+                    }
+                    // Text outside the visible area (cropped away) has no box, but its page is still
+                    // redrawn, which takes it out.
+                    found.Add(m);
                 }
             }
             return found;
+        }
+
+        // The box around a rectangle that may be turned (text set at an angle).
+        private static (double l, double b, double r, double t) Bounds(UglyToad.PdfPig.Core.PdfRectangle q)
+        {
+            double l = Math.Min(Math.Min(q.TopLeft.X, q.TopRight.X), Math.Min(q.BottomLeft.X, q.BottomRight.X));
+            double r = Math.Max(Math.Max(q.TopLeft.X, q.TopRight.X), Math.Max(q.BottomLeft.X, q.BottomRight.X));
+            double b = Math.Min(Math.Min(q.TopLeft.Y, q.TopRight.Y), Math.Min(q.BottomLeft.Y, q.BottomRight.Y));
+            double t = Math.Max(Math.Max(q.TopLeft.Y, q.TopRight.Y), Math.Max(q.BottomLeft.Y, q.BottomRight.Y));
+            return (l, b, r, t);
         }
 
         // Groups the character boxes of a match into one box per line.
@@ -174,82 +196,43 @@ namespace StealthPDF.Services.Redaction
         /// page of the working copy (PDFium in the app).
         /// </summary>
         public RedactResult Apply(string dst, IReadOnlyCollection<RedactionMatch> chosen, RenderPage render, RedactOptions options,
-                                 Action<int, int>? progress = null)
+                                 Action<int, int>? progress = null, IReadOnlyCollection<RedactionMatch>? allFound = null)
         {
             var result = new RedactResult();
-            var byPage = chosen.Where(m => m.Boxes.Count > 0 && m.Page >= 0 && m.Page < PageCount)
+            // Every page with a chosen match is redrawn, even when the match had no visible box.
+            var byPage = chosen.Where(m => m.Page >= 0 && m.Page < PageCount)
                                .GroupBy(m => m.Page).ToDictionary(g => g.Key, g => g.SelectMany(m => m.Boxes).Where(b => !b.IsEmpty).ToList());
             var texts = chosen.Select(m => m.Text).Where(t => !string.IsNullOrWhiteSpace(t))
                               .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+            // Words removed everywhere they were found: the read-back may look for them anywhere.
+            var everywhere = texts.Where(t => allFound is null ||
+                allFound.Where(m => string.Equals(m.Text, t, StringComparison.OrdinalIgnoreCase)).All(chosen.Contains)).ToList();
 
             using (var doc = PdfReader.Open(WorkingPath, PdfDocumentOpenMode.Modify))
             {
                 var droppedWidgets = new HashSet<PdfDictionary>();
+                var oldResources = new HashSet<PdfDictionary>();
                 foreach (var kv in byPage)
                 {
-                    if (kv.Value.Count == 0) continue;
-                    var page = doc.Pages[kv.Key];
-                    // The part of the page that shows (and that PDFium draws): the crop box inside the media box.
-                    var media = page.MediaBox;
-                    double x1 = Math.Min(media.X1, media.X2), y1 = Math.Min(media.Y1, media.Y2);
-                    double x2 = Math.Max(media.X1, media.X2), y2 = Math.Max(media.Y1, media.Y2);
-                    if (page.Elements.ContainsKey("/CropBox"))
-                    {
-                        var crop = page.CropBox;
-                        x1 = Math.Max(x1, Math.Min(crop.X1, crop.X2)); y1 = Math.Max(y1, Math.Min(crop.Y1, crop.Y2));
-                        x2 = Math.Min(x2, Math.Max(crop.X1, crop.X2)); y2 = Math.Min(y2, Math.Max(crop.Y1, crop.Y2));
-                    }
-                    double cw = x2 - x1, ch = y2 - y1;
-                    if (cw <= 0 || ch <= 0) throw new InvalidOperationException($"Page {kv.Key + 1} has no visible area.");
-
-                    double scale = options.Dpi / 72.0;
-                    // Cap very large pages so the picture stays a sensible size.
-                    double maxSide = Math.Max(cw, ch) * scale;
-                    if (maxSide > 7000) scale *= 7000 / maxSide;
-                    int w = Math.Max(1, (int)Math.Round(cw * scale)), h = Math.Max(1, (int)Math.Round(ch * scale));
-                    var bgra = render(WorkingPath, kv.Key, w, h)
-                               ?? throw new InvalidOperationException($"Page {kv.Key + 1} couldn't be drawn.");
-                    if (bgra.Length < w * h * 4) throw new InvalidOperationException($"Page {kv.Key + 1} was drawn at the wrong size.");
-                    var (image, isJpeg) = BurnAndEncode(bgra, w, h, kv.Value);
-
-                    // Remember the form widgets on this page: their fields go from the form too.
-                    if (Resolve(page.Elements["/Annots"]) is PdfArray annots)
-                        foreach (var item in annots.Elements)
-                            if (Resolve(item) is PdfDictionary a) droppedWidgets.Add(a);
-
-                    // Everything the page had goes: its drawing, resources, comments and extras.
-                    foreach (var key in page.Elements.Keys.ToList())
-                        if (key != "/Type" && key != "/Parent") page.Elements.Remove(key);
-                    page.Elements["/MediaBox"] = new PdfArray(doc, new PdfReal(0), new PdfReal(0), new PdfReal(cw), new PdfReal(ch));
-
-                    // The new drawing: one picture filling the page. Written directly, so nothing of
-                    // the old page can come along.
-                    var pic = new PdfDictionary(doc);
-                    pic.Elements["/Type"] = new PdfName("/XObject");
-                    pic.Elements["/Subtype"] = new PdfName("/Image");
-                    pic.Elements["/Width"] = new PdfInteger(w);
-                    pic.Elements["/Height"] = new PdfInteger(h);
-                    pic.Elements["/ColorSpace"] = new PdfName("/DeviceRGB");
-                    pic.Elements["/BitsPerComponent"] = new PdfInteger(8);
-                    pic.Elements["/Filter"] = new PdfName(isJpeg ? "/DCTDecode" : "/FlateDecode");
-                    pic.CreateStream(image);
-                    doc.Internals.AddObject(pic);
-
-                    var xobjects = new PdfDictionary(doc);
-                    xobjects.Elements["/Im0"] = pic.Reference;
-                    var resources = new PdfDictionary(doc);
-                    resources.Elements["/XObject"] = xobjects;
-                    page.Elements["/Resources"] = resources;
-
-                    string ops = string.Format(CultureInfo.InvariantCulture, "q {0:0.###} 0 0 {1:0.###} 0 0 cm /Im0 Do Q", cw, ch);
-                    var contents = new PdfDictionary(doc);
-                    contents.CreateStream(System.Text.Encoding.ASCII.GetBytes(ops));
-                    doc.Internals.AddObject(contents);
-                    page.Elements["/Contents"] = contents.Reference;
+                    RedrawPage(doc, kv.Key, kv.Value, render, options, droppedWidgets, oldResources);
                     result.Pages++;
                     result.Areas += kv.Value.Count;
                     progress?.Invoke(result.Pages, byPage.Count);
                 }
+
+                // Other pages may share a resources dictionary with a redrawn page, which would keep
+                // its old pictures and drawings in the file. Each keeps only what it draws; a page whose
+                // drawing can't be read is redrawn too, without boxes.
+                if (byPage.Count > 0)
+                    for (int i = 0; i < doc.PageCount; i++)
+                    {
+                        if (byPage.ContainsKey(i)) continue;
+                        if (!KeepOnlyUsedResources(doc, doc.Pages[i]) && SharesResources(doc.Pages[i], oldResources))
+                        {
+                            RedrawPage(doc, i, new List<Rect>(), render, options, droppedWidgets, oldResources);
+                            result.Pages++;
+                        }
+                    }
 
                 CleanAnnotations(doc, texts, byPage.Keys);
                 CleanForm(doc, droppedWidgets, texts);
@@ -281,6 +264,9 @@ namespace StealthPDF.Services.Redaction
                     // Even when details stay, a property holding a removed word loses it.
                     foreach (var key in doc.Info.Elements.Keys.ToList())
                         if (Resolve(doc.Info.Elements[key]) is PdfString s && ContainsAny(s.Value, texts)) doc.Info.Elements.Remove(key);
+                    // The XMP copy of the properties too.
+                    if (Resolve(catalog.Elements["/Metadata"]) is PdfDictionary xmp && xmp.Stream != null
+                        && ContainsAny(SafeText(xmp), texts)) catalog.Elements.Remove("/Metadata");
                 }
 
                 // Put the page turns back.
@@ -288,8 +274,116 @@ namespace StealthPDF.Services.Redaction
                 doc.Save(dst);
             }
 
-            result.Checked = Check(dst, byPage.Keys, texts);
+            result.Checked = Check(dst, byPage.Keys, texts, everywhere);
             return result;
+        }
+
+        private void RedrawPage(PdfDocument doc, int index, List<Rect> boxes, RenderPage render, RedactOptions options,
+                                HashSet<PdfDictionary> droppedWidgets, HashSet<PdfDictionary> oldResources)
+        {
+            var page = doc.Pages[index];
+            // The part of the page that shows (and that PDFium draws): the crop box inside the media box.
+            var media = page.MediaBox;
+            double x1 = Math.Min(media.X1, media.X2), y1 = Math.Min(media.Y1, media.Y2);
+            double x2 = Math.Max(media.X1, media.X2), y2 = Math.Max(media.Y1, media.Y2);
+            if (page.Elements.ContainsKey("/CropBox"))
+            {
+                var crop = page.CropBox;
+                x1 = Math.Max(x1, Math.Min(crop.X1, crop.X2)); y1 = Math.Max(y1, Math.Min(crop.Y1, crop.Y2));
+                x2 = Math.Min(x2, Math.Max(crop.X1, crop.X2)); y2 = Math.Min(y2, Math.Max(crop.Y1, crop.Y2));
+            }
+            double cw = x2 - x1, ch = y2 - y1;
+            if (cw <= 0 || ch <= 0) throw new InvalidOperationException($"Page {index + 1} has no visible area.");
+
+            double scale = options.Dpi / 72.0;
+            // Cap very large pages so the picture stays a sensible size.
+            double maxSide = Math.Max(cw, ch) * scale;
+            if (maxSide > 7000) scale *= 7000 / maxSide;
+            int w = Math.Max(1, (int)Math.Round(cw * scale)), h = Math.Max(1, (int)Math.Round(ch * scale));
+            var bgra = render(WorkingPath, index, w, h)
+                       ?? throw new InvalidOperationException($"Page {index + 1} couldn't be drawn.");
+            if (bgra.Length < w * h * 4) throw new InvalidOperationException($"Page {index + 1} was drawn at the wrong size.");
+            var (image, isJpeg) = BurnAndEncode(bgra, w, h, boxes);
+
+            // Remember the form widgets on this page: their fields go from the form too.
+            if (Resolve(page.Elements["/Annots"]) is PdfArray annots)
+                foreach (var item in annots.Elements)
+                    if (Resolve(item) is PdfDictionary a) droppedWidgets.Add(a);
+            if (Resolve(page.Elements["/Resources"]) is PdfDictionary oldRes)
+            {
+                oldResources.Add(oldRes);
+                if (Resolve(oldRes.Elements["/XObject"]) is PdfDictionary oldX) oldResources.Add(oldX);
+            }
+
+            // Everything the page had goes: its drawing, resources, comments and extras.
+            var userUnit = page.Elements["/UserUnit"];
+            foreach (var key in page.Elements.Keys.ToList())
+                if (key != "/Type" && key != "/Parent") page.Elements.Remove(key);
+            page.Elements["/MediaBox"] = new PdfArray(doc, new PdfReal(0), new PdfReal(0), new PdfReal(cw), new PdfReal(ch));
+            page.Elements["/CropBox"] = new PdfArray(doc, new PdfReal(0), new PdfReal(0), new PdfReal(cw), new PdfReal(ch));
+            if (userUnit != null) page.Elements["/UserUnit"] = userUnit;
+
+            // The new drawing: one picture filling the page. Written directly, so nothing of the old
+            // page can come along.
+            var pic = new PdfDictionary(doc);
+            pic.Elements["/Type"] = new PdfName("/XObject");
+            pic.Elements["/Subtype"] = new PdfName("/Image");
+            pic.Elements["/Width"] = new PdfInteger(w);
+            pic.Elements["/Height"] = new PdfInteger(h);
+            pic.Elements["/ColorSpace"] = new PdfName("/DeviceRGB");
+            pic.Elements["/BitsPerComponent"] = new PdfInteger(8);
+            pic.Elements["/Filter"] = new PdfName(isJpeg ? "/DCTDecode" : "/FlateDecode");
+            pic.CreateStream(image);
+            doc.Internals.AddObject(pic);
+
+            var xobjects = new PdfDictionary(doc);
+            xobjects.Elements["/Im0"] = pic.Reference;
+            var resources = new PdfDictionary(doc);
+            resources.Elements["/XObject"] = xobjects;
+            page.Elements["/Resources"] = resources;
+
+            string ops = string.Format(CultureInfo.InvariantCulture, "q {0:0.###} 0 0 {1:0.###} 0 0 cm /Im0 Do Q", cw, ch);
+            var contents = new PdfDictionary(doc);
+            contents.CreateStream(System.Text.Encoding.ASCII.GetBytes(ops));
+            doc.Internals.AddObject(contents);
+            page.Elements["/Contents"] = contents.Reference;
+        }
+
+        // Gives the page its own resources with only the pictures and drawings it uses. False when its
+        // drawing couldn't be read (then nothing is changed).
+        private static bool KeepOnlyUsedResources(PdfDocument doc, PdfPage page)
+        {
+            if (Resolve(page.Elements["/Resources"]) is not PdfDictionary res) return true;
+            if (Resolve(res.Elements["/XObject"]) is not PdfDictionary xo) return true;
+            var used = new HashSet<string>(StringComparer.Ordinal);
+            try { CollectDo(ContentReader.ReadContent(page), used); }
+            catch { return false; }
+            var own = new PdfDictionary(doc);
+            foreach (var key in res.Elements.Keys) if (key != "/XObject") own.Elements[key] = res.Elements[key];
+            var ownX = new PdfDictionary(doc);
+            foreach (var key in xo.Elements.Keys) if (used.Contains(key)) ownX.Elements[key] = xo.Elements[key];
+            own.Elements["/XObject"] = ownX;
+            page.Elements["/Resources"] = own;
+            return true;
+        }
+
+        private static void CollectDo(CSequence seq, HashSet<string> used)
+        {
+            foreach (var item in seq)
+            {
+                if (item is COperator op)
+                {
+                    if (op.OpCode.OpCodeName == OpCodeName.Do && op.Operands.Count > 0 && op.Operands[0] is CName n) used.Add(n.Name);
+                    else if (op.Operands.Count > 0) CollectDo(op.Operands, used);
+                }
+                else if (item is CSequence inner) CollectDo(inner, used);
+            }
+        }
+
+        private static bool SharesResources(PdfPage page, HashSet<PdfDictionary> oldResources)
+        {
+            if (Resolve(page.Elements["/Resources"]) is not PdfDictionary res) return false;
+            return oldResources.Contains(res) || (Resolve(res.Elements["/XObject"]) is PdfDictionary xo && oldResources.Contains(xo));
         }
 
         // Draws the page over white, burns in the black boxes and picks the smaller of lossless and JPEG.
@@ -360,6 +454,8 @@ namespace StealthPDF.Services.Redaction
         {
             foreach (var k in new[] { "/Contents", "/RC", "/T", "/Subj", "/TU" })
                 if (Resolve(a.Elements[k]) is PdfString s && ContainsAny(s.Value, texts)) return true;
+            // A link to a removed address (mailto:, a web page).
+            if (Resolve(a.Elements["/A"]) is PdfDictionary act && Resolve(act.Elements["/URI"]) is PdfString uri && ContainsAny(uri.Value, texts)) return true;
             return false;
         }
 
@@ -368,9 +464,14 @@ namespace StealthPDF.Services.Redaction
         private static void CleanForm(PdfDocument doc, HashSet<PdfDictionary> droppedWidgets, List<string> texts)
         {
             if (doc.Internals.Catalog.Elements.GetDictionary("/AcroForm") is not { } acro) return;
-            if (Resolve(acro.Elements["/Fields"]) is not PdfArray fields) return;
-            Prune(fields, droppedWidgets, texts, 0);
             acro.Elements.Remove("/XFA");   // a second copy of the form and its values
+            var removed = new HashSet<PdfDictionary>(droppedWidgets);
+            if (Resolve(acro.Elements["/Fields"]) is PdfArray fields) Prune(fields, removed, texts, 0);
+            // The calculation order list would otherwise keep removed fields (and their drawn values) alive.
+            if (Resolve(acro.Elements["/CO"]) is PdfArray co)
+                for (int i = co.Elements.Count - 1; i >= 0; i--)
+                    if (Resolve(co.Elements[i]) is PdfDictionary f && removed.Contains(f))
+                        co.Elements.RemoveAt(i);
         }
 
         // True when nothing of the field is left.
@@ -384,10 +485,18 @@ namespace StealthPDF.Services.Redaction
                 if (Resolve(f.Elements["/Kids"]) is PdfArray kids)
                 {
                     Prune(kids, dropped, texts, depth + 1);
-                    if (kids.Elements.Count == 0) { ClearValue(f); arr.Elements.RemoveAt(i); continue; }
+                    if (kids.Elements.Count == 0) { dropped.Add(f); ClearValue(f); arr.Elements.RemoveAt(i); continue; }
                 }
+                bool cleared = false;
                 foreach (var k in new[] { "/V", "/DV" })
-                    if (Resolve(f.Elements[k]) is PdfString s && ContainsAny(s.Value, texts)) f.Elements.Remove(k);
+                    if (Resolve(f.Elements[k]) is PdfString s && ContainsAny(s.Value, texts)) { f.Elements.Remove(k); cleared = true; }
+                if (cleared)
+                {
+                    // The drawn value in its boxes goes too; viewers draw the field afresh, empty.
+                    f.Elements.Remove("/AP");
+                    if (Resolve(f.Elements["/Kids"]) is PdfArray ks)
+                        foreach (var kid in ks.Elements) if (Resolve(kid) is PdfDictionary kd) kd.Elements.Remove("/AP");
+                }
             }
         }
 
@@ -420,8 +529,9 @@ namespace StealthPDF.Services.Redaction
         }
 
         // Reads the copy back: the redrawn pages must have no text at all, and no comment, bookmark
-        // or property may still quote a removed word.
-        private static bool Check(string dst, IEnumerable<int> redrawn, List<string> texts)
+        // or property may still quote a removed word. Words removed everywhere they were found are also
+        // looked for in every string and every readable stream of the file.
+        private static bool Check(string dst, IEnumerable<int> redrawn, List<string> texts, List<string> everywhere)
         {
             try
             {
@@ -436,9 +546,42 @@ namespace StealthPDF.Services.Redaction
                     if (Resolve(page.Elements["/Annots"]) is PdfArray annots)
                         foreach (var item in annots.Elements)
                             if (Resolve(item) is PdfDictionary a && Name(a, "/Subtype") != "/Widget" && Quotes(a, texts)) return false;
+                if (everywhere.Count == 0) return true;
+                foreach (var obj in doc.Internals.GetAllObjects())
+                {
+                    if (obj is PdfDictionary d)
+                    {
+                        foreach (var key in d.Elements.Keys)
+                            if (d.Elements[key] is PdfString ds && ContainsAny(ds.Value, everywhere)) return false;
+                        if (d.Stream != null && !IsPictureOrFont(d) && ContainsAny(SafeText(d), everywhere)) return false;
+                    }
+                    else if (obj is PdfArray arr)
+                    {
+                        foreach (var item in arr.Elements)
+                            if (item is PdfString s2 && ContainsAny(s2.Value, everywhere)) return false;
+                    }
+                }
                 return true;
             }
             catch { return false; }
+        }
+
+        private static bool IsPictureOrFont(PdfDictionary d)
+        {
+            string sub = Name(d, "/Subtype");
+            return sub == "/Image" || sub == "/Type1C" || sub == "/CIDFontType0C" || sub == "/OpenType"
+                || d.Elements.ContainsKey("/Length1") || d.Elements.ContainsKey("/Length2") || d.Elements.ContainsKey("/Length3");
+        }
+
+        // A stream's decoded bytes as Latin-1 text, or "" when it can't be decoded.
+        private static string SafeText(PdfDictionary d)
+        {
+            try
+            {
+                var bytes = d.Stream.UnfilteredValue;
+                return bytes is null ? "" : System.Text.Encoding.GetEncoding(28591).GetString(bytes);
+            }
+            catch { return ""; }
         }
 
         // ── Small helpers ────────────────────────────────────────────────────────────────────────
