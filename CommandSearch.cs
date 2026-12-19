@@ -30,7 +30,7 @@ namespace StealthPDF
 
         private void ToggleCommandSearch()
         {
-            if (_commandSearch != null) { _commandSearch.Close(); return; }
+            if (_commandSearch != null) { _commandSearch.Close(); return; }   // only while it isn't active
             var entries = CollectCommands();
             if (entries.Count == 0) return;
 
@@ -107,22 +107,24 @@ namespace StealthPDF
             {
                 Owner = this, WindowStyle = WindowStyle.None, AllowsTransparency = true, Background = Brushes.Transparent,
                 ResizeMode = ResizeMode.NoResize, ShowInTaskbar = false, Width = 520, SizeToContent = SizeToContent.Height,
-                WindowStartupLocation = WindowStartupLocation.Manual, Title = Loc("Str_Cmd_Title"),
+                WindowStartupLocation = WindowStartupLocation.CenterOwner, Title = Loc("Str_Cmd_Title"),
                 Content = new Border
                 {
                     Background = B("BgFlyout", Brushes.White), BorderBrush = B("PaneBorder", Brushes.Gray), BorderThickness = new Thickness(1),
                     CornerRadius = new CornerRadius(8), Child = panel, Effect = UiKit.ShadowDialog(), Margin = new Thickness(16),
                 },
             };
-            // Near the top of the window, centred, like a search box.
-            var origin = PointToScreen(new Point(0, 0));
-            var dpi = VisualTreeHelper.GetDpi(this);
-            win.Left = origin.X / dpi.DpiScaleX + Math.Max(0, (ActualWidth - win.Width) / 2);
-            win.Top = origin.Y / dpi.DpiScaleY + 70;
+            bool closing = false, giveFocusBack = false;
+            void CloseSearch(bool backToApp)
+            {
+                if (closing) return;
+                giveFocusBack = backToApp;
+                win.Close();
+            }
 
             void Run(CommandEntry? c)
             {
-                win.Close();
+                CloseSearch(true);
                 if (c == null || !c.Item.IsEnabled) return;
                 // After the search window is gone, so a dialog the command opens gets the focus.
                 Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Input, (Action)(() =>
@@ -133,20 +135,19 @@ namespace StealthPDF
             }
 
             box.TextChanged += (_, _) => Filter();
-            box.PreviewKeyDown += (_, e) =>
+            win.PreviewKeyDown += (_, e) =>
             {
                 int n = list.Items.Count;
                 if (e.Key == Key.Down && n > 0) { list.SelectedIndex = (list.SelectedIndex + 1) % n; list.ScrollIntoView(list.SelectedItem); e.Handled = true; }
                 else if (e.Key == Key.Up && n > 0) { list.SelectedIndex = (list.SelectedIndex - 1 + n) % n; list.ScrollIntoView(list.SelectedItem); e.Handled = true; }
                 else if (e.Key == Key.Enter) { Run((list.SelectedItem as ListBoxItem)?.Tag as CommandEntry); e.Handled = true; }
-            };
-            win.PreviewKeyDown += (_, e) =>
-            {
-                if (e.Key == Key.Escape || (e.Key == Key.K && Keyboard.Modifiers == ModifierKeys.Control)) { win.Close(); e.Handled = true; }
+                else if (e.Key == Key.Escape || (e.Key == Key.K && Keyboard.Modifiers == ModifierKeys.Control)) { CloseSearch(true); e.Handled = true; }
             };
             list.MouseLeftButtonUp += (_, _) => Run((list.SelectedItem as ListBoxItem)?.Tag as CommandEntry);
-            win.Deactivated += (_, _) => { if (win.IsVisible) win.Close(); };
-            win.Closed += (_, _) => { _commandSearch = null; Activate(); };
+            // Clicking elsewhere (or switching apps) closes it without pulling StealthPDF to the front.
+            win.Deactivated += (_, _) => CloseSearch(false);
+            win.Closing += (_, _) => closing = true;
+            win.Closed += (_, _) => { _commandSearch = null; if (giveFocusBack) Activate(); };
 
             Filter();
             _commandSearch = win;
@@ -163,6 +164,8 @@ namespace StealthPDF
             {
                 foreach (var obj in parent.Items)
                 {
+                    // The OCR language list below this separator is rebuilt each time its menu opens.
+                    if (ReferenceEquals(obj, MenuTools_OcrLangSep)) break;
                     if (obj is not MenuItem mi || mi.Visibility != Visibility.Visible) continue;
                     string title = CleanHeader(mi.Header);
                     if (title.Length == 0) continue;
