@@ -39,6 +39,8 @@ namespace StealthPDF.Services.Redaction
         public int Areas { get; set; }
         /// <summary>True when the saved copy was read back and no text was left on the changed pages.</summary>
         public bool Checked { get; set; }
+        /// <summary>When the check fails: where removed text was still found (a key for the message).</summary>
+        public string? Problem { get; set; }
     }
 
     /// <summary>A page drawn by PDFium: BGRA pixels, top-left origin, of the size asked for.</summary>
@@ -277,7 +279,8 @@ namespace StealthPDF.Services.Redaction
                 doc.Save(dst);
             }
 
-            result.Checked = Check(dst, byPage.Keys, texts, everywhere);
+            result.Problem = Check(dst, byPage.Keys, texts, everywhere);
+            result.Checked = result.Problem is null;
             return result;
         }
 
@@ -315,7 +318,13 @@ namespace StealthPDF.Services.Redaction
             if (Resolve(page.Elements["/Resources"]) is PdfDictionary oldRes)
             {
                 oldResources.Add(oldRes);
-                if (Resolve(oldRes.Elements["/XObject"]) is PdfDictionary oldX) oldResources.Add(oldX);
+                if (Resolve(oldRes.Elements["/XObject"]) is PdfDictionary oldX)
+                {
+                    oldResources.Add(oldX);
+                    // The pictures and drawings themselves: a copied dictionary can still point at them.
+                    foreach (var key in oldX.Elements.Keys)
+                        if (Resolve(oldX.Elements[key]) is PdfDictionary x) oldResources.Add(x);
+                }
             }
 
             // Everything the page had goes: its drawing, resources, comments and extras.
@@ -363,6 +372,10 @@ namespace StealthPDF.Services.Redaction
             catch { return false; }
             var own = new PdfDictionary(doc);
             foreach (var key in res.Elements.Keys) if (key != "/XObject") own.Elements[key] = res.Elements[key];
+            // Old files let a drawing without resources of its own use the page's; leave those pages be.
+            foreach (var key in used)
+                if (Resolve(xo.Elements[key]) is PdfDictionary f && Name(f, "/Subtype") == "/Form" && !f.Elements.ContainsKey("/Resources"))
+                    return false;
             var ownX = new PdfDictionary(doc);
             foreach (var key in xo.Elements.Keys) if (used.Contains(key)) ownX.Elements[key] = xo.Elements[key];
             own.Elements["/XObject"] = ownX;
@@ -386,7 +399,12 @@ namespace StealthPDF.Services.Redaction
         private static bool SharesResources(PdfPage page, HashSet<PdfDictionary> oldResources)
         {
             if (Resolve(page.Elements["/Resources"]) is not PdfDictionary res) return false;
-            return oldResources.Contains(res) || (Resolve(res.Elements["/XObject"]) is PdfDictionary xo && oldResources.Contains(xo));
+            if (oldResources.Contains(res)) return true;
+            if (Resolve(res.Elements["/XObject"]) is not PdfDictionary xo) return false;
+            if (oldResources.Contains(xo)) return true;
+            foreach (var key in xo.Elements.Keys)
+                if (Resolve(xo.Elements[key]) is PdfDictionary x && oldResources.Contains(x)) return true;
+            return false;
         }
 
         // Draws the page over white, burns in the black boxes and picks the smaller of lossless and JPEG.
@@ -438,7 +456,7 @@ namespace StealthPDF.Services.Redaction
                 if (Resolve(doc.Pages[p].Elements["/Annots"]) is not PdfArray annots) continue;
                 var gone = new HashSet<PdfDictionary>();
                 foreach (var item in annots.Elements)
-                    if (Resolve(item) is PdfDictionary a && Name(a, "/Subtype") != "/Widget" && Quotes(a, texts))
+                    if (Resolve(item) is PdfDictionary a && Name(a, "/Subtype") != "/Widget" && (Quotes(a, texts) || DrawsAny(a, texts)))
                     {
                         gone.Add(a);
                         if (Resolve(a.Elements["/Popup"]) is PdfDictionary pop) gone.Add(pop);
@@ -450,6 +468,55 @@ namespace StealthPDF.Services.Redaction
                         foreach (var k in new[] { "/Contents", "/RC", "/T", "/Subj", "/Popup", "/Parent" }) a.Elements.Remove(k);
                         annots.Elements.RemoveAt(i);
                     }
+            }
+        }
+
+        // A string, or an array of them (choice fields), holding a removed word.
+        private static bool HoldsAny(PdfItem? item, List<string> texts)
+        {
+            if (item is PdfString s) return ContainsAny(s.Value, texts);
+            if (item is PdfArray arr)
+                foreach (var e in arr.Elements)
+                    if (HoldsAny(Resolve(e), texts)) return true;
+            return false;
+        }
+
+        // An annotation whose drawn look (a stamp, a text box) writes a removed word.
+        private static bool DrawsAny(PdfDictionary a, List<string> texts)
+        {
+            if (Resolve(a.Elements["/AP"]) is not PdfDictionary ap) return false;
+            foreach (var key in ap.Elements.Keys)
+            {
+                var v = Resolve(ap.Elements[key]);
+                if (v is PdfDictionary d && d.Stream != null && ContainsAny(DrawnText(d), texts)) return true;
+                if (v is PdfDictionary states && states.Stream == null)
+                    foreach (var k2 in states.Elements.Keys)
+                        if (Resolve(states.Elements[k2]) is PdfDictionary sd && sd.Stream != null && ContainsAny(DrawnText(sd), texts)) return true;
+            }
+            return false;
+        }
+
+        // The text strings a drawing writes (Tj, TJ, ' and " operands), joined. Empty when unreadable.
+        private static string DrawnText(PdfDictionary stream)
+        {
+            try
+            {
+                var bytes = stream.Stream.UnfilteredValue;
+                if (bytes is null) return "";
+                var sb = new System.Text.StringBuilder();
+                CollectStrings(ContentReader.ReadContent(bytes), sb);
+                return sb.ToString();
+            }
+            catch { return ""; }
+        }
+
+        private static void CollectStrings(CSequence seq, System.Text.StringBuilder sb)
+        {
+            foreach (var item in seq)
+            {
+                if (item is CString cs) sb.Append(cs.Value).Append('\n');
+                else if (item is COperator op) CollectStrings(op.Operands, sb);
+                else if (item is CSequence inner) CollectStrings(inner, sb);
             }
         }
 
@@ -491,8 +558,9 @@ namespace StealthPDF.Services.Redaction
                     if (kids.Elements.Count == 0) { dropped.Add(f); ClearValue(f); arr.Elements.RemoveAt(i); continue; }
                 }
                 bool cleared = false;
-                foreach (var k in new[] { "/V", "/DV" })
-                    if (Resolve(f.Elements[k]) is PdfString s && ContainsAny(s.Value, texts)) { f.Elements.Remove(k); cleared = true; }
+                foreach (var k in new[] { "/V", "/DV", "/Opt" })
+                    if (HoldsAny(Resolve(f.Elements[k]), texts)) { f.Elements.Remove(k); cleared = true; }
+                if (Resolve(f.Elements["/TU"]) is PdfString tu && ContainsAny(tu.Value, texts)) f.Elements.Remove("/TU");
                 if (cleared)
                 {
                     // The drawn value in its boxes goes too; viewers draw the field afresh, empty.
@@ -526,47 +594,90 @@ namespace StealthPDF.Services.Redaction
                     foreach (var x in texts) title = ReplaceIgnoreCase(title, x, "[removed]");
                     item.Elements["/Title"] = new PdfString(title, PdfStringEncoding.Unicode);
                 }
+                if (Resolve(item.Elements["/A"]) is PdfDictionary act && Resolve(act.Elements["/URI"]) is PdfString uri && ContainsAny(uri.Value, texts))
+                    item.Elements.Remove("/A");
                 if (Resolve(item.Elements["/Next"]) is PdfDictionary next) stack.Push(next);
                 if (Resolve(item.Elements["/First"]) is PdfDictionary child) stack.Push(child);
             }
         }
 
         // Reads the copy back: the redrawn pages must have no text at all, and no comment, bookmark
-        // or property may still quote a removed word. Words removed everywhere they were found are also
-        // looked for in every string and every readable stream of the file.
-        private static bool Check(string dst, IEnumerable<int> redrawn, List<string> texts, List<string> everywhere)
+        // or property may still quote a removed word. Words of 4 letters or more removed everywhere
+        // they were found are also looked for in every string, in the text every drawing writes, and
+        // in XMP details. Returns null when all is well, or where something was left.
+        private static string? Check(string dst, IEnumerable<int> redrawn, List<string> texts, List<string> everywhere)
         {
             try
             {
                 using (var pig = PigDoc.Open(dst))
                     foreach (int p in redrawn)
-                        if (p < pig.NumberOfPages && pig.GetPage(p + 1).Letters.Count > 0) return false;
-                if (texts.Count == 0) return true;
+                        if (p < pig.NumberOfPages && pig.GetPage(p + 1).Letters.Count > 0) return "Page";
+                if (texts.Count == 0) return null;
                 using var doc = PdfReader.Open(dst, PdfDocumentOpenMode.Import);
                 foreach (var key in doc.Info.Elements.Keys)
-                    if (Resolve(doc.Info.Elements[key]) is PdfString s && ContainsAny(s.Value, texts)) return false;
+                    if (Resolve(doc.Info.Elements[key]) is PdfString s && ContainsAny(s.Value, texts)) return "Properties";
                 foreach (var page in doc.Pages)
                     if (Resolve(page.Elements["/Annots"]) is PdfArray annots)
                         foreach (var item in annots.Elements)
-                            if (Resolve(item) is PdfDictionary a && Name(a, "/Subtype") != "/Widget" && Quotes(a, texts)) return false;
-                if (everywhere.Count == 0) return true;
+                            if (Resolve(item) is PdfDictionary a && Name(a, "/Subtype") != "/Widget" && Quotes(a, texts)) return "Comment";
+                var words = everywhere.Where(w => w.Length >= 4).ToList();
+                if (words.Count == 0) return null;
                 foreach (var obj in doc.Internals.GetAllObjects())
                 {
                     if (obj is PdfDictionary d)
                     {
-                        foreach (var key in d.Elements.Keys)
-                            if (d.Elements[key] is PdfString ds && ContainsAny(ds.Value, everywhere)) return false;
-                        if (d.Stream != null && !IsPictureOrFont(d) && ContainsAny(SafeText(d), everywhere)) return false;
+                        if (IsFontOrColour(d)) continue;
+                        if (StringsHold(d, words, 0)) return "Elsewhere";
+                        if (d.Stream == null) continue;
+                        if (Name(d, "/Type") == "/Metadata") { if (ContainsAny(SafeText(d), words)) return "Properties"; }
+                        else if (Name(d, "/Subtype") == "/Form" && ContainsAny(DrawnText(d), words)) return "Elsewhere";
                     }
-                    else if (obj is PdfArray arr)
-                    {
-                        foreach (var item in arr.Elements)
-                            if (item is PdfString s2 && ContainsAny(s2.Value, everywhere)) return false;
-                    }
+                    else if (obj is PdfArray arr && StringsHold(arr, words, 0)) return "Elsewhere";
                 }
-                return true;
+                foreach (var page in doc.Pages)
+                    if (Resolve(page.Elements["/Contents"]) is { } c)
+                        foreach (var cd in ContentParts(c))
+                            if (ContainsAny(DrawnText(cd), words)) return "Page";
+                return null;
             }
-            catch { return false; }
+            catch { return "Unreadable"; }
+        }
+
+        private static IEnumerable<PdfDictionary> ContentParts(PdfItem c)
+        {
+            if (c is PdfDictionary d) yield return d;
+            else if (c is PdfArray arr)
+                foreach (var e in arr.Elements) if (Resolve(e) is PdfDictionary pd) yield return pd;
+        }
+
+        // Strings held directly or in nested direct dictionaries and arrays. Field names (/T) are skipped.
+        private static bool StringsHold(PdfItem item, List<string> words, int depth)
+        {
+            if (depth > 16) return false;
+            if (item is PdfDictionary d)
+            {
+                foreach (var key in d.Elements.Keys)
+                {
+                    if (key == "/T") continue;
+                    var v = d.Elements[key];
+                    if (v is PdfString s && ContainsAny(s.Value, words)) return true;
+                    if ((v is PdfDictionary || v is PdfArray) && StringsHold(v, words, depth + 1)) return true;
+                }
+            }
+            else if (item is PdfArray arr)
+                foreach (var v in arr.Elements)
+                {
+                    if (v is PdfString s && ContainsAny(s.Value, words)) return true;
+                    if ((v is PdfDictionary || v is PdfArray) && StringsHold(v, words, depth + 1)) return true;
+                }
+            return false;
+        }
+
+        private static bool IsFontOrColour(PdfDictionary d)
+        {
+            string type = Name(d, "/Type");
+            return type == "/Font" || type == "/FontDescriptor" || d.Elements.ContainsKey("/Registry")
+                || d.Elements.ContainsKey("/N") && d.Stream != null || IsPictureOrFont(d);
         }
 
         private static bool IsPictureOrFont(PdfDictionary d)

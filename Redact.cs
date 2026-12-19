@@ -99,7 +99,7 @@ namespace StealthPDF
                 if (!result.Checked)
                 {
                     SetStatus("");
-                    StealthDialog.Show(this, Loc("Str_Redact_CheckFailed"),
+                    StealthDialog.Show(this, string.Format(Loc("Str_Redact_CheckFailed"), Loc("Str_Redact_Where_" + (result.Problem ?? "Elsewhere"))),
                         Loc("Str_Redact_Title"), MessageBoxButton.OK, MessageBoxImage.Warning);
                     return;
                 }

@@ -162,7 +162,12 @@
     <sys:String x:Key="Str_Redact_PickOtherName">Pick a different name, so the redacted copy doesn't replace the PDF you have open.</sys:String>
     <sys:String x:Key="Str_Redact_Done">Saved redacted copy {0}</sys:String>
     <sys:String x:Key="Str_Redact_DoneLong">Removed {0} areas on {1} pages and saved {2}. The copy was read back and no text is left on those pages. Open it now?</sys:String>
-    <sys:String x:Key="Str_Redact_CheckFailed">The redacted copy was read back and some of the removed text was still in it, so it wasn't saved. Please report this PDF's problem on GitHub (without sharing the PDF) so it can be fixed.</sys:String>
+    <sys:String x:Key="Str_Redact_CheckFailed">The redacted copy was read back and some of the removed text was still in it ({0}), so it wasn't saved. Try again with "Also remove document properties" ticked. If it still happens, please report it on GitHub, without sharing the PDF.</sys:String>
+    <sys:String x:Key="Str_Redact_Where_Page">on a page</sys:String>
+    <sys:String x:Key="Str_Redact_Where_Properties">in the document properties</sys:String>
+    <sys:String x:Key="Str_Redact_Where_Comment">in a comment</sys:String>
+    <sys:String x:Key="Str_Redact_Where_Elsewhere">in another part of the file, such as a form or an attachment</sys:String>
+    <sys:String x:Key="Str_Redact_Where_Unreadable">the copy couldn't be read back</sys:String>
     <sys:String x:Key="Str_Redact_Failed">Couldn't redact this PDF: {0}</sys:String>
     <sys:String x:Key="Str_Menu_Tools_Ocr">Recognize text (OCR)</sys:String>
     <sys:String x:Key="Str_Menu_Tools_Compress">Compress PDF…</sys:String>
