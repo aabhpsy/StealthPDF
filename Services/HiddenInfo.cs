@@ -48,11 +48,18 @@ namespace StealthPDF.Services
             "/Underline", "/Squiggly", "/StrikeOut", "/Stamp", "/Caret", "/Ink", "/Popup", "/Sound", "/Redact",
         };
 
-        // Actions that start something by themselves when the reader opens or touches the file.
+        // Actions that start something by themselves, or send or open something, when the reader opens
+        // or touches the file.
         private static readonly HashSet<string> RiskyActions = new(StringComparer.Ordinal)
         {
-            "/JavaScript", "/Launch", "/ImportData", "/Rendition",
+            "/JavaScript", "/Launch", "/ImportData", "/Rendition", "/SubmitForm", "/GoToE",
         };
+
+        // Kept comments still name their author and when they were made.
+        private static readonly string[] CommentPersonalKeys = { "/T", "/M", "/CreationDate" };
+        // What a dropped annotation carries, cleared before it goes, in case something else still
+        // points at it (a popup's /Parent, the structure tree of a tagged PDF).
+        private static readonly string[] AnnotPayloadKeys = { "/Contents", "/RC", "/T", "/Subj", "/FS", "/Popup", "/M", "/CreationDate" };
 
         /// <summary>Counts what Clean would take out with every kind switched on, without changing anything.</summary>
         public static HiddenInfoReport Inspect(string path)
@@ -69,9 +76,17 @@ namespace StealthPDF.Services
                 throw new ArgumentException("The cleaned copy must be a different file from the source.", nameof(dst));
             using var doc = PdfReader.Open(src, PdfDocumentOpenMode.Modify);
             var report = Walk(doc, options, remove: true);
+            if (options.Details)
+            {
+                // A fresh file ID, so the clean copy can't be matched to the original by its ID.
+                doc.Internals.FirstDocumentID = RandomId();
+                doc.Internals.SecondDocumentID = RandomId();
+            }
             doc.Save(dst);
             return report;
         }
+
+        private static string RandomId() => new string(Array.ConvertAll(Guid.NewGuid().ToByteArray(), b => (char)b));
 
         private static HiddenInfoReport Walk(PdfDocument doc, HiddenInfoOptions o, bool remove)
         {
@@ -82,68 +97,146 @@ namespace StealthPDF.Services
             {
                 // Every entry of the document information dictionary, custom ones included. Producer
                 // must go too: on save PdfSharpCore would otherwise keep it as "(Original: ...)".
+                // Dates are taken out but not counted (opening a file to edit stamps a fresh one), and
+                // neither is the PDFsharp name a previous clean-up left.
                 var info = doc.Info.Elements;
                 foreach (var key in new List<string>(info.Keys))
                 {
-                    if (IsBlank(info[key])) continue;
-                    r.Details++;
+                    var v = Resolve(info[key]);
+                    bool counts = !IsBlank(v) && key != "/CreationDate" && key != "/ModDate"
+                               && !(v is PdfString ps && ps.Value.StartsWith("PDFsharp", StringComparison.Ordinal));
+                    if (counts) r.Details++;
                     if (remove) info.Remove(key);
                 }
             }
 
+            int attachmentsListed = 0, scriptsListed = 0;
             if (o.Attachments || o.Scripts)
             {
                 var names = catalog.Elements.GetDictionary("/Names");
                 if (names != null)
                 {
-                    if (o.Attachments) r.Attachments += Drop(names, "/EmbeddedFiles", remove);
-                    if (o.Scripts) r.Scripts += Drop(names, "/JavaScript", remove);
+                    if (o.Attachments) attachmentsListed += Drop(names, "/EmbeddedFiles", remove);
+                    if (o.Scripts) scriptsListed += Drop(names, "/JavaScript", remove);
                 }
             }
+            if (o.Scripts)
+            {
+                // XFA forms carry their own scripts and data; the ordinary form fields stay.
+                var acro = catalog.Elements.GetDictionary("/AcroForm");
+                if (acro != null && acro.Elements.ContainsKey("/XFA")) { scriptsListed++; if (remove) acro.Elements.Remove("/XFA"); }
+            }
 
-            // Pages: comments, attachment comments, thumbnails, and page-level actions.
+            // Pages: comments, attachment comments, thumbnails.
+            var dropped = new HashSet<PdfDictionary>();
             foreach (var page in doc.Pages)
             {
                 if (o.EditorData && page.Elements.ContainsKey("/Thumb")) { r.EditorData++; if (remove) page.Elements.Remove("/Thumb"); }
-                var annots = page.Elements.GetArray("/Annots");
+                var annots = Resolve(page.Elements["/Annots"]) as PdfArray;
                 if (annots == null) continue;
                 for (int i = annots.Elements.Count - 1; i >= 0; i--)
                 {
-                    var a = Resolve(annots.Elements[i]) as PdfDictionary;
-                    string subtype = a?.Elements.GetName("/Subtype") ?? "";
-                    bool drop = (o.Attachments && subtype == "/FileAttachment")
-                             || (o.Comments && CommentTypes.Contains(subtype));
-                    if (!drop) continue;
-                    if (subtype == "/FileAttachment") r.Attachments++; else if (subtype != "/Popup") r.Comments++;
-                    if (remove) annots.Elements.RemoveAt(i);
+                    if (Resolve(annots.Elements[i]) is not PdfDictionary a) continue;
+                    string subtype = Name(a, "/Subtype");
+                    bool isAttachment = subtype == "/FileAttachment";
+                    bool isComment = CommentTypes.Contains(subtype);
+                    bool drop = (o.Attachments && isAttachment) || (o.Comments && isComment);
+                    if (drop)
+                    {
+                        if (isAttachment) attachmentsListed++; else if (subtype != "/Popup") r.Comments++;
+                        if (remove)
+                        {
+                            foreach (var k in AnnotPayloadKeys) a.Elements.Remove(k);
+                            annots.Elements.RemoveAt(i);
+                            dropped.Add(a);
+                        }
+                    }
+                    else if (o.Details && isComment)
+                    {
+                        bool had = false;
+                        foreach (var k in CommentPersonalKeys)
+                            if (a.Elements.ContainsKey(k)) { had = true; if (remove) a.Elements.Remove(k); }
+                        if (had) r.Details++;
+                    }
                 }
             }
+            // A popup belongs to its comment: when the comment went, its popup goes too.
+            if (remove && dropped.Count > 0)
+                foreach (var page in doc.Pages)
+                    if (Resolve(page.Elements["/Annots"]) is PdfArray annots)
+                        for (int i = annots.Elements.Count - 1; i >= 0; i--)
+                            if (Resolve(annots.Elements[i]) is PdfDictionary a && Name(a, "/Subtype") == "/Popup"
+                                && Resolve(a.Elements["/Parent"]) is PdfDictionary parent && dropped.Contains(parent))
+                                annots.Elements.RemoveAt(i);
 
-            // Everything else lives in dictionaries anywhere in the file: walk each object once.
+            // Everything else lives in dictionaries anywhere in the file: walk each object once, and the
+            // dictionaries nested directly inside it.
+            int embedded = 0;
             foreach (var obj in doc.Internals.GetAllObjects())
             {
-                var d = obj as PdfDictionary;
-                if (d == null) continue;
-                if (o.Details && d.Elements.ContainsKey("/Metadata")) { r.Details++; if (remove) d.Elements.Remove("/Metadata"); }
-                if (o.EditorData)
+                if (obj is not PdfDictionary top) continue;
+                foreach (var d in WithNested(top))
                 {
-                    if (d.Elements.ContainsKey("/PieceInfo")) { r.EditorData++; if (remove) d.Elements.Remove("/PieceInfo"); }
-                    if (d.Elements.ContainsKey("/LastModified")) { if (remove) d.Elements.Remove("/LastModified"); }
-                }
-                if (o.Attachments && d.Elements.ContainsKey("/AF")) { if (remove) d.Elements.Remove("/AF"); }
-                if (o.Scripts)
-                {
-                    if (d.Elements.ContainsKey("/AA")) { r.Scripts++; if (remove) d.Elements.Remove("/AA"); }
-                    foreach (var key in new[] { "/OpenAction", "/A" })
-                        if (Resolve(d.Elements[key]) is PdfDictionary act && RiskyActions.Contains(act.Elements.GetName("/S") ?? ""))
-                        {
-                            r.Scripts++;
-                            if (remove) d.Elements.Remove(key);
-                        }
+                    if (o.Details && d.Elements.ContainsKey("/Metadata")) { r.Details++; if (remove) d.Elements.Remove("/Metadata"); }
+                    if (o.EditorData)
+                    {
+                        if (d.Elements.ContainsKey("/PieceInfo")) { r.EditorData++; if (remove) d.Elements.Remove("/PieceInfo"); }
+                        if (remove) d.Elements.Remove("/LastModified");
+                    }
+                    if (o.Attachments)
+                    {
+                        // The embedded file itself, wherever its file spec is reached from.
+                        if (d.Elements.ContainsKey("/EF")) { embedded++; if (remove) d.Elements.Remove("/EF"); }
+                        if (Resolve(d.Elements["/AF"]) is PdfArray af) { embedded = Math.Max(embedded, af.Elements.Count); if (remove) d.Elements.Remove("/AF"); }
+                    }
+                    if (o.Scripts)
+                    {
+                        if (d.Elements.ContainsKey("/AA")) { r.Scripts++; if (remove) d.Elements.Remove("/AA"); }
+                        foreach (var key in new[] { "/OpenAction", "/A" })
+                            if (Resolve(d.Elements[key]) is PdfDictionary act && IsRisky(act, 0))
+                            {
+                                r.Scripts++;
+                                if (remove) d.Elements.Remove(key);
+                            }
+                        // The script text itself, in case the action is still reached some other way.
+                        if (remove && Name(d, "/S") == "/JavaScript") d.Elements.Remove("/JS");
+                    }
                 }
             }
+            r.Attachments = Math.Max(attachmentsListed, embedded);
+            r.Scripts += scriptsListed;
             return r;
         }
+
+        // An action is risky when it, or any action after it in its /Next chain, is.
+        private static bool IsRisky(PdfDictionary act, int depth)
+        {
+            if (depth > 32) return true;   // a chain this long is suspicious in itself
+            if (RiskyActions.Contains(Name(act, "/S"))) return true;
+            var next = Resolve(act.Elements["/Next"]);
+            if (next is PdfDictionary nd) return IsRisky(nd, depth + 1);
+            if (next is PdfArray na)
+                foreach (var item in na.Elements)
+                    if (Resolve(item) is PdfDictionary n && IsRisky(n, depth + 1)) return true;
+            return false;
+        }
+
+        // The dictionary and those written inline inside it (one level), such as an annotation's
+        // action or a page's inline annotation dictionaries.
+        private static IEnumerable<PdfDictionary> WithNested(PdfDictionary top)
+        {
+            yield return top;
+            foreach (var key in new List<string>(top.Elements.Keys))
+            {
+                var v = top.Elements[key];
+                if (v is PdfDictionary nd && nd.Reference == null) yield return nd;
+                else if (v is PdfArray arr && arr.Reference == null)
+                    foreach (var item in arr.Elements)
+                        if (item is PdfDictionary ad && ad.Reference == null) yield return ad;
+            }
+        }
+
+        private static string Name(PdfDictionary d, string key) => (Resolve(d.Elements[key]) as PdfName)?.Value ?? "";
 
         private static int Drop(PdfDictionary parent, string key, bool remove)
         {

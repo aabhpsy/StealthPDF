@@ -65,6 +65,7 @@ namespace StealthPDF.Tests
             note.Elements["/Subtype"] = new PdfName("/Text");
             note.Elements["/Rect"] = new PdfArray(doc, new PdfReal(10), new PdfReal(10), new PdfReal(30), new PdfReal(30));
             note.Elements["/Contents"] = new PdfString("Ask Jane");
+            note.Elements["/T"] = new PdfString("Jane Example");   // the comment's author
             doc.Internals.AddObject(note);
             var annots = new PdfArray(doc);
             annots.Elements.Add(note.Reference);
@@ -78,7 +79,7 @@ namespace StealthPDF.Tests
         public void Inspect_FindsEveryKind()
         {
             var r = HiddenInfoCleaner.Inspect(MakeLeakyPdf());
-            Assert.True(r.Details >= 4, $"details {r.Details}");      // author, title, keywords, XMP
+            Assert.True(r.Details >= 5, $"details {r.Details}");      // author, title, keywords, XMP, comment author
             Assert.Equal(1, r.Attachments);
             Assert.True(r.Scripts >= 2, $"scripts {r.Scripts}");      // the named script and the open action
             Assert.Equal(1, r.EditorData);
@@ -105,6 +106,10 @@ namespace StealthPDF.Tests
             Assert.True(names == null || (!names.Elements.ContainsKey("/JavaScript") && !names.Elements.ContainsKey("/EmbeddedFiles")));
             Assert.False(doc.Pages[0].Elements.ContainsKey("/PieceInfo"));
             Assert.Equal(1, doc.Pages[0].Elements.GetArray("/Annots")!.Elements.Count);   // the comment stays
+
+            // A fresh file ID, so the copy can't be matched to the original.
+            using (var orig = PdfReader.Open(src, PdfDocumentOpenMode.Import))
+                Assert.NotEqual(orig.Internals.FirstDocumentID, doc.Internals.FirstDocumentID);
 
             // Nothing of the hidden text survives anywhere in the file.
             string raw = Encoding.ASCII.GetString(File.ReadAllBytes(dst));

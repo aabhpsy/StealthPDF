@@ -16,8 +16,8 @@ namespace StealthPDF
     {
         private void RemoveHiddenInfo_Click(object sender, RoutedEventArgs e) => OpenHiddenInfoDialog();
 
-        // The file that holds what is on screen right now: the file on disk when nothing changed,
-        // otherwise a snapshot of the open document (same rule as Compress).
+        // The file to work from: the file on disk when nothing changed, otherwise a snapshot of the open
+        // document as it would be saved (same rule as Compress; markup not yet saved isn't in it).
         private string SnapshotForExport(string prefix, out string? tempToDelete)
         {
             tempToDelete = null;
@@ -147,18 +147,28 @@ namespace StealthPDF
                     return;
                 }
 
+                string tmpOut = App.MakeTempFile("hidout");
                 try
                 {
                     var opts = chosen;
-                    var done = await Task.Run(() => HiddenInfoCleaner.Clean(src, dst, opts));
+                    // Written to a temp file first, so a failure never touches a file the person picked.
+                    var done = await Task.Run(() =>
+                    {
+                        var rep = HiddenInfoCleaner.Clean(src, tmpOut, opts);
+                        File.Copy(tmpOut, dst, overwrite: true);
+                        return rep;
+                    });
                     SetStatus(string.Format(Loc("Str_Hidden_Done"), Path.GetFileName(dst)));
                     StealthDialog.Show(this, string.Format(Loc("Str_Hidden_DoneLong"), done.Total, Path.GetFileName(dst)),
                         Loc("Str_Hidden_Title"), MessageBoxButton.OK, MessageBoxImage.Information);
                 }
                 catch (Exception ex)
                 {
-                    try { if (File.Exists(dst)) File.Delete(dst); } catch { }
                     StealthDialog.Show(this, string.Format(Loc("Str_Hidden_Failed"), ex.Message), Loc("Str_Hidden_Title"), MessageBoxButton.OK, MessageBoxImage.Warning);
+                }
+                finally
+                {
+                    try { File.Delete(tmpOut); } catch { }
                 }
             }
             finally

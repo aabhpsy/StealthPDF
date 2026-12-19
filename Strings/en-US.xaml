@@ -160,7 +160,6 @@
     <sys:String x:Key="Str_Hidden_Done">Saved clean copy {0}</sys:String>
     <sys:String x:Key="Str_Hidden_DoneLong">Took out {0} hidden items and saved {1}. Share this copy instead of the original.</sys:String>
     <sys:String x:Key="Str_Hidden_Failed">Couldn't check or clean this PDF: {0}</sys:String>
-
     <sys:String x:Key="Str_Menu_Tools_Merge">Combine PDFs…</sys:String>
     <sys:String x:Key="Str_Menu_Tools_Split">Extract pages…</sys:String>
     <sys:String x:Key="Str_Menu_Tools_Crop">Crop Tool</sys:String>
@@ -864,9 +863,8 @@ You can uninstall via Add/Remove Programs at any time.</sys:String>
     <sys:String x:Key="Str_Guide_HiddenInfo_S2">StealthPDF checks the file and shows how much of each kind it found.</sys:String>
     <sys:String x:Key="Str_Guide_HiddenInfo_S3">Tick what to take out. Comments stay unless you tick them.</sys:String>
     <sys:String x:Key="Str_Guide_HiddenInfo_S4">Choose where to save the clean copy. Your original stays as it is.</sys:String>
-    <sys:String x:Key="Str_Guide_HiddenInfo_Tip">Text on the pages is not touched. To hide words that show on a page, they have to be removed from the page itself.</sys:String>
+    <sys:String x:Key="Str_Guide_HiddenInfo_Tip">What shows on the pages is not touched, and neither are hidden layers. To hide words that show on a page, they have to be removed from the page itself. Kept comments lose their author's name and dates when you take out the details.</sys:String>
     <sys:String x:Key="Str_Guide_Ocr_Title">Copy text from scans (OCR)</sys:String>
-
     <sys:String x:Key="Str_Guide_Ocr_What">Read the words in scanned pages and pictures, so you can copy or search them.</sys:String>
     <sys:String x:Key="Str_Guide_Ocr_Where">Tools &gt; Recognize text (OCR), or the toolbar button shown here. The small arrow next to it has more choices.</sys:String>
     <sys:String x:Key="Str_Guide_Ocr_S1">Open a scanned PDF.</sys:String>

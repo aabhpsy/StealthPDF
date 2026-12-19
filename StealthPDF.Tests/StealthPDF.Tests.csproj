@@ -32,7 +32,6 @@
     <Compile Include="..\Services\PdfSecurity.cs" Link="Services\PdfSecurity.cs" />
     <Compile Include="..\Services\SearchService.cs" Link="Services\SearchService.cs" />
     <Compile Include="..\Services\HiddenInfo.cs" Link="Services\HiddenInfo.cs" />
-
     <Compile Include="..\Services\Compression\*.cs" Link="Services\Compression\%(Filename)%(Extension)" />
     <Compile Include="..\Services\Fonts\*.cs" Link="Services\Fonts\%(Filename)%(Extension)" />
     <Compile Include="..\Services\Creation\TextToPdf.cs" Link="Services\Creation\TextToPdf.cs" />
