@@ -174,6 +174,32 @@ namespace StealthPDF
         // Plain words for what the check found.
         private string DescribeAnalysis(CompressAnalysis a, int targetDpi, bool grayscale)
         {
+            string sizes = DescribeSizes(a.Sizes);
+            string verdict = DescribeVerdict(a, targetDpi, grayscale);
+            return sizes.Length == 0 ? verdict : verdict + "\n\n" + sizes;
+        }
+
+        // "Where the size goes: images 3.2 MB (80%), fonts 400 KB (10%), ..." biggest first, leaving out
+        // kinds under 1% of the file.
+        private string DescribeSizes(SizeBreakdown? s)
+        {
+            if (s is null || s.Total <= 0) return "";
+            var kinds = new (string key, long bytes)[]
+            {
+                ("Str_Compress_Size_Images", s.Images),
+                ("Str_Compress_Size_Fonts", s.Fonts),
+                ("Str_Compress_Size_Content", s.PageContent),
+                ("Str_Compress_Size_Attachments", s.Attachments),
+                ("Str_Compress_Size_Other", s.Other),
+            };
+            var shown = kinds.Where(k => k.bytes * 100 >= s.Total).OrderByDescending(k => k.bytes)
+                             .Select(k => string.Format(Loc(k.key), FormatSize(k.bytes), (int)Math.Round(100.0 * k.bytes / s.Total)))
+                             .ToList();
+            return shown.Count == 0 ? "" : Loc("Str_Compress_SizesLead") + " " + string.Join(", ", shown) + ".";
+        }
+
+        private string DescribeVerdict(CompressAnalysis a, int targetDpi, bool grayscale)
+        {
             if (a.LooksCompressedAt(targetDpi, grayscale))
                 return Loc("Str_Compress_AlreadySmall");
             var parts = new System.Collections.Generic.List<string>();

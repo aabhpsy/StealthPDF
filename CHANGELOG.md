@@ -8,6 +8,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this
 
 ## [Unreleased]
 
+### Added
+- **Compress shows where the size goes.** The Compress dialog now says how much of the file is pictures, fonts, text and drawings, attached files and other data, biggest first, so you can tell whether compressing will help (it shrinks pictures; fonts and attachments stay). Idea borrowed from Darkline.
+
 ### Changed
 - **OCR speaks plainly.** Every OCR message, progress line and save dialog now uses friendly, translatable wording, the toolbar OCR menu matches Tools > Recognize text (OCR), and when no text is found it tells you how to fix it (usually picking the right language). A searchable PDF with no text found now says so instead of a cheerful "saved".
 - **Menus are tidier, so each tool has one clear home.** Tools now groups Compress and Remove password, then Recognize text (OCR) as a submenu with plain choices (copy text from this page or an area, make a searchable PDF, save all text, language), then page tools, then stamps. Scan lives under File only, Stamp under Tools only, and Fill & Sign joins the Edit menu.
