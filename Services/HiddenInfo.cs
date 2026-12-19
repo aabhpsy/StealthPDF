@@ -141,6 +141,15 @@ namespace StealthPDF.Services
                     bool isAttachment = subtype == "/FileAttachment";
                     bool isComment = CommentTypes.Contains(subtype);
                     bool drop = (o.Attachments && isAttachment) || (o.Comments && isComment);
+                    // A comment's author and dates count as details whether or not the comment itself goes,
+                    // since comments are kept unless the person ticks them.
+                    if (o.Details && isComment)
+                    {
+                        bool had = false;
+                        foreach (var k in CommentPersonalKeys)
+                            if (a.Elements.ContainsKey(k)) { had = true; if (remove) a.Elements.Remove(k); }
+                        if (had) r.Details++;
+                    }
                     if (drop)
                     {
                         if (isAttachment) attachmentsListed++; else if (subtype != "/Popup") r.Comments++;
@@ -150,13 +159,6 @@ namespace StealthPDF.Services
                             annots.Elements.RemoveAt(i);
                             dropped.Add(a);
                         }
-                    }
-                    else if (o.Details && isComment)
-                    {
-                        bool had = false;
-                        foreach (var k in CommentPersonalKeys)
-                            if (a.Elements.ContainsKey(k)) { had = true; if (remove) a.Elements.Remove(k); }
-                        if (had) r.Details++;
                     }
                 }
             }

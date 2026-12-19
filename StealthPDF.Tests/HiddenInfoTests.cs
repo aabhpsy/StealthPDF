@@ -105,7 +105,7 @@ namespace StealthPDF.Tests
             var names = catalog.Elements.GetDictionary("/Names");
             Assert.True(names == null || (!names.Elements.ContainsKey("/JavaScript") && !names.Elements.ContainsKey("/EmbeddedFiles")));
             Assert.False(doc.Pages[0].Elements.ContainsKey("/PieceInfo"));
-            Assert.Equal(1, doc.Pages[0].Elements.GetArray("/Annots")!.Elements.Count);   // the comment stays
+            Assert.Single(doc.Pages[0].Elements.GetArray("/Annots")!.Elements);   // the comment stays
 
             // A fresh file ID, so the copy can't be matched to the original.
             using (var orig = PdfReader.Open(src, PdfDocumentOpenMode.Import))
