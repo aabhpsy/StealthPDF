@@ -47,13 +47,18 @@ namespace StealthPDF.Tests
         public void LeftBehindWork_ComesBackWithItsMarkup()
         {
             var m = new RecoveryManifest { Id = "abc123", OriginalFile = @"C:\Docs\lease.pdf", DisplayName = "lease.pdf", Page = 2, ProcessId = 0 };
-            m.PageRotations[1] = 90;
+            m.FormText[4] = "Kathmandu";
             RecoveryStore.Write(m, Pdf(), Markup());
 
             var e = Assert.Single(RecoveryStore.FindLeftBehind());
             Assert.Equal(@"C:\Docs\lease.pdf", e.Manifest.OriginalFile);
-            Assert.Equal(90, e.Manifest.PageRotations[1]);
+            Assert.Equal("Kathmandu", e.Manifest.FormText[4]);
             Assert.True(File.Exists(e.PdfPath));
+            // Stored encrypted: the raw file is not the PDF.
+            Assert.DoesNotContain("%PDF", System.Text.Encoding.ASCII.GetString(File.ReadAllBytes(e.PdfPath)));
+            string back1 = Path.Combine(_dir, "back.pdf");
+            RecoveryStore.ExtractPdf(e, back1);
+            Assert.StartsWith("%PDF-1.4 stand-in", File.ReadAllText(back1));
 
             var back = RecoveryStore.ReadAnnotations(e);
             var text = Assert.IsType<TextAnnotation>(back[0][0]);
