@@ -33,7 +33,6 @@ namespace StealthPDF
                 new("Ocr",       "\uEE6F", null, true,  () => OcrPageToClipboard(PageList.SelectedIndex)),
                 new("DarkPages", "\uE708", null, true,  () => { if (!DarkPaper.Enabled) ToggleDarkPages(); }),
                 new("Save",      "\uE74E", null, true,  null),
-
             };
             if (!fromHere) topics = topics.ConvertAll(t => t with { TryIt = null });
             var win = new GuideWindow(owner ?? this, topics, () => _doc is not null,

@@ -852,7 +852,6 @@ You can uninstall via Add/Remove Programs at any time.</sys:String>
     <sys:String x:Key="Str_Guide_DarkPages_S2">Text and lines turn light on dark paper. Coloured text keeps its colour, and photos stay as they are.</sys:String>
     <sys:String x:Key="Str_Guide_DarkPages_S3">Choose it again, or press Ctrl+Shift+D, to go back to white paper.</sys:String>
     <sys:String x:Key="Str_Guide_DarkPages_Tip">Only the screen changes. Saving, printing and exporting always use the page's real colours. A scanned page turns dark as a whole, so its text is easy to read too.</sys:String>
-
     <sys:String x:Key="Str_Guide_Save_Title">Save your work</sys:String>
     <sys:String x:Key="Str_Guide_Save_What">Keep your changes, save a copy, or save a version nobody can edit.</sys:String>
     <sys:String x:Key="Str_Guide_Save_Where">File &gt; Save, Save As or Save Flattened PDF, or the toolbar button shown here.</sys:String>

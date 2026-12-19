@@ -606,7 +606,6 @@ namespace StealthPDF
             bool dark = DarkPaper.Enabled;   // the look this pass draws in; a toggle starts a new pass
 
             // Collect rotations on the UI thread before the background task.
-
             var secRotations = new Dictionary<int, int>();
             for (int i = primaryPageIdx + 1; i < limit; i++)
                 if (_pageRotations.TryGetValue(i, out int r) && r != 0)
@@ -674,7 +673,6 @@ namespace StealthPDF
                                     int ddh = Math.Max(1, (int)Math.Round(primaryDipW * ph / pw));
                                     var bmp = BuildScaledBitmap(pw, ph, bytes, ddw, ddh);
                                     if (dark == DarkPaper.Enabled) CacheRender(session, pi, tileBucket, prot, bmp);
-
                                     AddSecondaryTile(pi, bmp, primaryDipW);
                                 });
                             }
