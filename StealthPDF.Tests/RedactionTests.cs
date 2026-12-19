@@ -100,7 +100,8 @@ namespace StealthPDF.Tests
                 var page = doc.AddPage();
                 page.Width = PdfSharpCore.Drawing.XUnit.FromPoint(612);
                 page.Height = PdfSharpCore.Drawing.XUnit.FromPoint(792);
-                if (rotate != 0) page.Rotate = rotate;
+                // Written directly: PdfSharpCore's Rotate setter also swaps the page's width and height.
+                if (rotate != 0) page.Elements["/Rotate"] = new PdfInteger(rotate);
                 if (crop != null) page.CropBox = crop;
                 var fonts = new PdfDictionary(doc);
                 fonts.Elements["/F1"] = font.Reference;

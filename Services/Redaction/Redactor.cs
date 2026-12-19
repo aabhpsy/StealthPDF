@@ -118,7 +118,7 @@ namespace StealthPDF.Services.Redaction
                         // Each letter's own left and right, with the word's height, so part of a word can go.
                         foreach (var l in letters)
                         {
-                            var g = Bounds(l.GlyphRectangle);
+                            var g = Bounds(l.BoundingBox);
                             double left = g.l, right = g.r;
                             if (right - left < 0.01) { left = l.StartBaseLine.X; right = l.EndBaseLine.X; }
                             for (int k = 0; k < (l.Value?.Length ?? 0); k++)
