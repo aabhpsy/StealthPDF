@@ -104,7 +104,33 @@ namespace StealthPDF.Tests
         }
 
         [Fact]
+        public void PictureRects_MeasuresFromTheCropBox()
+        {
+            // The page shows only the crop box (100,100)-(500,700) of its 600 x 800 media box, so the
+            // render is 400 x 600 and the photo sits 50 px in from the left and 100 px down.
+            string path = Path.Combine(_dir, "cropped.pdf");
+            var doc = new PdfDocument();
+            var page = doc.AddPage();
+            page.Width = XUnit.FromPoint(600);
+            page.Height = XUnit.FromPoint(800);
+            using (var gfx = XGraphics.FromPdfPage(page))
+            using (var ms = new MemoryStream(Jpeg(200, 200)))
+                gfx.DrawImage(XImage.FromStream(ms), 150, 200, 200, 100);
+            page.CropBox = new PdfRectangle(new XPoint(100, 100), new XPoint(500, 700));
+            doc.Save(path);
+
+            var rects = DarkPaper.PictureRects(path, 0, 400, 600);
+            Assert.NotNull(rects);
+            var r = Assert.Single(rects!);
+            Assert.InRange(r.X, 48, 52);
+            Assert.InRange(r.Y, 98, 102);
+            Assert.InRange(r.Width, 198, 204);
+            Assert.InRange(r.Height, 98, 104);
+        }
+
+        [Fact]
         public void PictureRects_TreatsAFullPageScanAsText()
+
         {
             string pdf = MakePdf("scan.pdf", 0, 0, 600, 800);
             Assert.Null(DarkPaper.PictureRects(pdf, 0, 600, 800));

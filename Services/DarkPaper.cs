@@ -54,65 +54,84 @@ namespace StealthPDF
         public static void Apply(byte[] bgra, int w, int h, IReadOnlyList<Int32Rect>? keep)
         {
             if (bgra is null || w <= 0 || h <= 0 || bgra.Length < w * h * 4) return;
-            var spans = new List<(int x0, int x1)>(4);
-            for (int y = 0; y < h; y++)
+            // Rows are independent, so a big zoomed-in page is spread over the CPU's cores.
+            System.Threading.Tasks.Parallel.For(0, h, y => ApplyRow(bgra, w, y, keep));
+        }
+
+        private static void ApplyRow(byte[] bgra, int w, int y, IReadOnlyList<Int32Rect>? keep)
+        {
+            List<(int x0, int x1)>? spans = null;
+            if (keep != null)
+                foreach (var k in keep)
+                    if (y >= k.Y && y < k.Y + k.Height)
+                        (spans ??= new List<(int, int)>(2)).Add((Math.Max(0, k.X), Math.Min(w, k.X + k.Width)));
+
+            int row = y * w * 4;
+            for (int x = 0; x < w; x++)
             {
-                spans.Clear();
-                if (keep != null)
-                    foreach (var k in keep)
-                        if (y >= k.Y && y < k.Y + k.Height)
-                            spans.Add((Math.Max(0, k.X), Math.Min(w, k.X + k.Width)));
-
-                int row = y * w * 4;
-                for (int x = 0; x < w; x++)
+                int i = row + x * 4;
+                int b = bgra[i], g = bgra[i + 1], r = bgra[i + 2], a = bgra[i + 3];
+                if (a < 255)
                 {
-                    int i = row + x * 4;
-                    int b = bgra[i], g = bgra[i + 1], r = bgra[i + 2], a = bgra[i + 3];
-                    if (a < 255)
-                    {
-                        // PDFium leaves unpainted paper transparent: put it on white first.
-                        int inv = 255 - a;
-                        b = (b * a + 255 * inv + 127) / 255;
-                        g = (g * a + 255 * inv + 127) / 255;
-                        r = (r * a + 255 * inv + 127) / 255;
-                    }
+                    // PDFium leaves unpainted paper transparent: put it on white first.
+                    int inv = 255 - a;
+                    b = (b * a + 255 * inv + 127) / 255;
+                    g = (g * a + 255 * inv + 127) / 255;
+                    r = (r * a + 255 * inv + 127) / 255;
+                }
 
-                    bool inPicture = false;
+                bool inPicture = false;
+                if (spans != null)
                     for (int s = 0; s < spans.Count; s++)
                         if (x >= spans[s].x0 && x < spans[s].x1) { inPicture = true; break; }
 
-                    if (!inPicture)
-                    {
-                        // Lightness turned around, hue kept: c' = c + 255 - (max + min). This is the colour
-                        // with the opposite HSL lightness and the same hue and saturation.
-                        int mx = Math.Max(r, Math.Max(g, b));
-                        int mn = Math.Min(r, Math.Min(g, b));
-                        int shift = 255 - mx - mn;
-                        r = Ramp[r + shift];
-                        g = Ramp[g + shift];
-                        b = Ramp[b + shift];
-                    }
-
-                    bgra[i] = (byte)b;
-                    bgra[i + 1] = (byte)g;
-                    bgra[i + 2] = (byte)r;
-                    bgra[i + 3] = 255;
+                if (!inPicture)
+                {
+                    // Lightness turned around, hue kept: c' = c + 255 - (max + min). This is the colour
+                    // with the opposite HSL lightness and the same hue and saturation.
+                    int mx = Math.Max(r, Math.Max(g, b));
+                    int mn = Math.Min(r, Math.Min(g, b));
+                    int shift = 255 - mx - mn;
+                    r = Ramp[r + shift];
+                    g = Ramp[g + shift];
+                    b = Ramp[b + shift];
                 }
+
+                bgra[i] = (byte)b;
+                bgra[i + 1] = (byte)g;
+                bgra[i + 2] = (byte)r;
+                bgra[i + 3] = 255;
             }
         }
 
         // ── Where the pictures are ────────────────────────────────────────────────────────────────
-        // Per file and page, the pictures as fractions of the page (0..1, top-left origin), so one
-        // lookup serves every render size. Each reload writes a new temp file, so entries never go stale.
-        private static readonly ConcurrentDictionary<(string file, int page), Rect[]> PictureCache = new();
+        // Per file version and page, the pictures as fractions of the page (0..1, top-left origin), so
+        // one lookup serves every render size. The key holds the file's size and write time, so a file
+        // changed on disk and opened again from the same path is read afresh.
+        private static readonly ConcurrentDictionary<(string file, long stamp, int page), Rect[]> PictureCache = new();
+        private const int PictureCacheCap = 20000;
+
+        // One PdfPig document kept open for the file being drawn, so each page costs only its own
+        // content, not a fresh parse of the whole file.
         private static readonly object PigLock = new();
+        private static string? _pigKey;
+        private static PdfPigDoc? _pig;
 
         /// <summary>Picture rectangles of a page in pixels of a <paramref name="w"/> x <paramref name="h"/> render.
         /// Null when the page should go dark as a whole (no pictures, a scan, or the page couldn't be read).</summary>
         public static IReadOnlyList<Int32Rect>? PictureRects(string file, int pageIndex, int w, int h)
         {
             if (string.IsNullOrEmpty(file) || w <= 0 || h <= 0) return null;
-            var fractions = PictureCache.GetOrAdd((file, pageIndex), key => ReadPictures(key.file, key.page));
+            long stamp;
+            try
+            {
+                var fi = new System.IO.FileInfo(file);
+                if (!fi.Exists) return null;
+                stamp = fi.LastWriteTimeUtc.Ticks ^ (fi.Length << 1);
+            }
+            catch { return null; }
+            if (PictureCache.Count > PictureCacheCap) PictureCache.Clear();
+            var fractions = PictureCache.GetOrAdd((file, stamp, pageIndex), key => ReadPictures(key.file, key.stamp, key.page));
             if (fractions.Length == 0) return null;
             var list = new List<Int32Rect>(fractions.Length);
             foreach (var f in fractions)
@@ -130,28 +149,36 @@ namespace StealthPDF
         // Pictures smaller than this share of the page (bullets, rules drawn as images) go dark with the text.
         private const double TinyPicture = 0.002;
 
-        private static Rect[] ReadPictures(string file, int pageIndex)
+        private static Rect[] ReadPictures(string file, long stamp, int pageIndex)
         {
             try
             {
                 lock (PigLock)
                 {
-                    using var pig = PdfPigDoc.Open(file);
+                    string key = file + "|" + stamp;
+                    if (_pig is null || _pigKey != key)
+                    {
+                        _pig?.Dispose();
+                        _pig = null;
+                        _pig = PdfPigDoc.Open(file);
+                        _pigKey = key;
+                    }
+                    var pig = _pig;
                     if (pageIndex < 0 || pageIndex >= pig.NumberOfPages) return [];
                     var page = pig.GetPage(pageIndex + 1);
-                    // PDFium draws the crop box; picture positions are in the page's own space.
-                    var crop = page.CropBox.Bounds;
-                    double cw = crop.Width, ch = crop.Height;
-                    if (cw <= 0 || ch <= 0) return [];
+                    // PdfPig gives picture positions in the page as shown: origin at the bottom-left of
+                    // the visible (crop) box, with the page's own rotation already applied, the same box
+                    // and turn PDFium draws.
+                    double pw = page.Width, ph = page.Height;
+                    if (pw <= 0 || ph <= 0) return [];
                     var found = new List<Rect>();
                     foreach (var img in page.GetImages())
                     {
                         var bb = img.Bounds;
-                        double left = Math.Max(bb.Left, crop.Left), right = Math.Min(bb.Right, crop.Right);
-                        double bottom = Math.Max(bb.Bottom, crop.Bottom), top = Math.Min(bb.Top, crop.Top);
+                        double left = Math.Max(bb.Left, 0), right = Math.Min(bb.Right, pw);
+                        double bottom = Math.Max(bb.Bottom, 0), top = Math.Min(bb.Top, ph);
                         if (right <= left || top <= bottom) continue;
-                        var r = new Rect((left - crop.Left) / cw, (crop.Top - top) / ch,
-                                         (right - left) / cw, (top - bottom) / ch);
+                        var r = new Rect(left / pw, (ph - top) / ph, (right - left) / pw, (top - bottom) / ph);
                         double share = r.Width * r.Height;
                         if (share >= ScanCoverage) return [];   // a scan: the whole page goes dark
                         if (share < TinyPicture) continue;
