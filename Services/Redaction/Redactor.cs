@@ -74,6 +74,9 @@ namespace StealthPDF.Services.Redaction
                     int r = (((int)Math.Round(doc.Pages[i].Elements.GetInteger("/Rotate") / 90.0) * 90 % 360) + 360) % 360;
                     if (r != 0) rotations[i] = r;
                     doc.Pages[i].Elements.Remove("/Rotate");
+                    // PdfSharpCore marks a turned page as landscape and would swap its media box on save
+                    // once the turn is gone; it is an upright page now.
+                    doc.Pages[i].Orientation = PdfSharpCore.PageOrientation.Portrait;
                 }
                 // PdfSharpCore copies inherited page settings down to each page but leaves them on the
                 // page tree's root too, where shared resources of a redrawn page would stay reachable.
