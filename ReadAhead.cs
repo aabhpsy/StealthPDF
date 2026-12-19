@@ -17,16 +17,20 @@ namespace StealthPDF
     public partial class MainWindow
     {
         private CancellationTokenSource? _readAheadCts;
+        private const int ReadAheadMaxPixels = 3072;
 
         /// <summary>
         /// Draws one page the way the primary tile shows it: unrotated from the working file, dark pages
         /// applied when <paramref name="dark"/>, then turned by <paramref name="rot"/>. The bitmap is
         /// frozen, so it can be built on any thread. Null when PDFium gives nothing.
         /// </summary>
-        private static BitmapSource? RasterizePrimary(string file, int pageIndex, int scaledMax, int rot, bool dark)
+        private static BitmapSource? RasterizePrimary(string file, int pageIndex, int scaledMax, int rot, bool dark,
+                                                      CancellationToken ct = default)
         {
             using var docReader = DocLib.Instance.GetDocReader(file, new PageDimensions(scaledMax, scaledMax));
+            if (ct.IsCancellationRequested) return null;
             using var pageReader = docReader.GetPageReader(pageIndex);
+            if (ct.IsCancellationRequested) return null;
             int width  = pageReader.GetPageWidth();
             int height = pageReader.GetPageHeight();
             var rawBytes = pageReader.GetImage();
@@ -58,6 +62,8 @@ namespace StealthPDF
             _readAheadCts = null;
             if (_doc is null || _currentFile is null || _active is null) return;
             if (_viewMode != ViewMode.Single && _viewMode != ViewMode.TwoPage) return;
+            // Zoomed far in, one page bitmap is tens of megabytes: draw it when it's asked for instead.
+            if (scaledMax > ReadAheadMaxPixels) return;
 
             int step = _viewMode == ViewMode.TwoPage ? 2 : 1;   // Two-Page turns a whole spread
             int count = _doc.PageCount;
@@ -80,23 +86,27 @@ namespace StealthPDF
             {
                 try
                 {
-                    // Let the page just shown finish its own work (links, neighbour tiles) first.
-                    Thread.Sleep(120);
-                    foreach (int t in targets)
+                    // Let the page just shown finish its own work (links, neighbour tiles) first. The
+                    // previous page waits longer, so quick Page Downs never queue behind it.
+                    for (int n = 0; n < targets.Count; n++)
                     {
+                        int t = targets[n];
+                        Thread.Sleep(t > pageIndex ? 120 : 400);
                         if (cts.IsCancellationRequested) return;
                         int rot = rotations[t];
                         if (TryGetCachedRender(session, t, scaledMax, rot) != null) continue;
-                        var bmp = RasterizePrimary(file, t, scaledMax, rot, dark);
+                        var bmp = RasterizePrimary(file, t, scaledMax, rot, dark, cts.Token);
                         if (bmp == null || cts.IsCancellationRequested) continue;
                         int page = t;
                         // Store on the UI thread, where reloads and the dark-pages toggle clear the cache,
                         // and only if nothing changed meanwhile: same working file in that tab, same look.
                         Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Background, (Action)(() =>
                         {
+                            // Only for the tab still in front, in a view that uses primary pages, so a tab
+                            // left behind (or dropped from the render cache) isn't filled again.
                             if (cts.IsCancellationRequested || dark != DarkPaper.Enabled) return;
-                            string? now = ReferenceEquals(session, _active) ? _currentFile : session.CurrentFile;
-                            if (now != file) return;
+                            if (!ReferenceEquals(session, _active) || _currentFile != file) return;
+                            if (_viewMode != ViewMode.Single && _viewMode != ViewMode.TwoPage) return;
                             CacheRender(session, page, scaledMax, rot, bmp);
                         }));
 
@@ -109,8 +119,9 @@ namespace StealthPDF
                 }
             })
             {
+                // Normal priority: it shares PDFium's lock with the page on screen, and a starved
+                // holder would make the next turn wait.
                 IsBackground = true,
-                Priority = ThreadPriority.BelowNormal,
                 Name = "StealthPDF read-ahead",
             };
             worker.Start();
