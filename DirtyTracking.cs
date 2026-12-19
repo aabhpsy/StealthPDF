@@ -30,6 +30,7 @@ namespace StealthPDF
         private void MarkDirty(bool dirty = true)
         {
             _isDirty = dirty;
+            NoteRecoveryDirty(dirty);   // keep (or drop) the crash-recovery copy of unsaved work
             if (_saveAsBtnRef != null)
             {
                 if (dirty)

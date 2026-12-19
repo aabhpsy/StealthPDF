@@ -7,6 +7,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using PdfSharpCore.Pdf;
+using StealthPDF.Services;
 
 namespace StealthPDF
 {
@@ -36,6 +37,8 @@ namespace StealthPDF
             public EditTool Tool = EditTool.Select;   // active editing tool, remembered per document
             public int PageIndex;
             public bool IsDirty;
+            // Names this tab's crash-recovery copy (RecoveryStore) while it has unsaved changes.
+            public readonly string RecoveryId = Guid.NewGuid().ToString("N");
             public double ScrollH;
             public double ScrollV;
             public int SearchPageCursor = -1;
@@ -520,6 +523,7 @@ namespace StealthPDF
 
             try { _doc?.Close(); } catch { }
             _doc = null;
+            RecoveryStore.Delete(s.RecoveryId);   // closed without saving on purpose: nothing to recover
 
             int idx = _sessions.IndexOf(s);
             _sessions.Remove(s);
