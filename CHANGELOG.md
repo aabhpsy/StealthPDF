@@ -8,6 +8,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this
 
 ## [Unreleased]
 
+### Added
+- **Redact: remove words and personal details for good.** Tools > Redact… finds the words you type plus email addresses, phone numbers, card numbers (checked with Luhn), IBANs (checked with mod 97), dates and web addresses, lists each with its page so you can untick any, and saves a copy with them removed. Pages with something removed are redrawn as pictures with black boxes, so the words are gone from the file, not hidden under a box; comments, bookmarks and form values that quote them go too, and the copy is read back to check. Idea borrowed from Darkline.
+
 ### Changed
 - **OCR speaks plainly.** Every OCR message, progress line and save dialog now uses friendly, translatable wording, the toolbar OCR menu matches Tools > Recognize text (OCR), and when no text is found it tells you how to fix it (usually picking the right language). A searchable PDF with no text found now says so instead of a cheerful "saved".
 - **Menus are tidier, so each tool has one clear home.** Tools now groups Compress and Remove password, then Recognize text (OCR) as a submenu with plain choices (copy text from this page or an area, make a searchable PDF, save all text, language), then page tools, then stamps. Scan lives under File only, Stamp under Tools only, and Fill & Sign joins the Edit menu.

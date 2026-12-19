@@ -28,6 +28,7 @@ namespace StealthPDF
                 new("EditText",  "\uE70F", null, true,  () => ToolEdit_Click(this, new RoutedEventArgs())),
                 new("Stamp",     null, StampIconData, true, () => ToolStamp_Click(this, new RoutedEventArgs())),
                 new("Pages",     "\uE8E5", null, false, null),
+                new("Redact",    "\uE8F8", null, true,  () => OpenRedactDialog()),
                 new("Compress",  "\uF012", null, true,  () => Compress_Click(this, new RoutedEventArgs())),
                 new("Unlock",    "\uE785", null, true,  () => RemovePassword_Click(this, new RoutedEventArgs())),
                 new("Ocr",       "\uEE6F", null, true,  () => OcrPageToClipboard(PageList.SelectedIndex)),

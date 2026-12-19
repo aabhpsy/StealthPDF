@@ -58,6 +58,7 @@ StealthPDF is a free and open-source PDF editor for Windows. It can view, annota
 ### Organize and convert
 - Merge PDFs, split/extract pages, rotate pages, crop pages, and reorder pages.
 - Compress PDFs in the app itself: oversized images are downsampled to a target DPI and re-encoded, while text, vectors and page rotation are left untouched.
+- Redact for real: find words, names, emails, phone, card and bank numbers, dates and web addresses, and save a copy with them removed from the file (not just covered), checked by reading it back.
 - Repair damaged PDFs where possible.
 - Open password-protected PDFs and save an unlocked/unencrypted copy when permitted.
 - Print with preview and save flattened output.
