@@ -22,6 +22,7 @@ StealthPDF is a free and open-source PDF editor for Windows. It can view, annota
 ### Menus, toolbar, and shortcuts
 - Traditional **File / Edit / View / Tools / Help** menu bar plus an icon toolbar.
 - Tooltips on toolbar buttons and a keyboard shortcut overlay.
+- Search commands (Ctrl+K): type a few letters to find and run any menu command.
 - Localized UI in multiple languages, including English, English (UK), Nepali, Spanish, Chinese, German, French, Turkish, and Bengali.
 
 ### Annotate, edit, and mark up
