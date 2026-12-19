@@ -17,7 +17,6 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this
 - **Dark pages for reading at night.** View > Dark pages (Ctrl+Shift+D) shows pages as light text on dark paper. Coloured text keeps its colour and photos stay as they are; a scanned page turns dark as a whole so its text is easy to read. Only the screen changes: saving, printing, exporting, thumbnails and OCR use the page's real colours. The choice is remembered. Idea borrowed from Darkline.
 - **Faster page turns.** In Single and Two-Page view, the next and previous pages are drawn in the background while you read, so turning a page shows it at once. A newer page turn always comes first, and nothing is kept when the file changes. Idea borrowed from Darkline.
 
-
 ### Changed
 - **OCR speaks plainly.** Every OCR message, progress line and save dialog now uses friendly, translatable wording, the toolbar OCR menu matches Tools > Recognize text (OCR), and when no text is found it tells you how to fix it (usually picking the right language). A searchable PDF with no text found now says so instead of a cheerful "saved".
 - **Menus are tidier, so each tool has one clear home.** Tools now groups Compress and Remove password, then Recognize text (OCR) as a submenu with plain choices (copy text from this page or an area, make a searchable PDF, save all text, language), then page tools, then stamps. Scan lives under File only, Stamp under Tools only, and Fill & Sign joins the Edit menu.

@@ -465,7 +465,6 @@ namespace StealthPDF
                 });
                 _renderedPrimaryPage = pageIndex;
                 QueueReadAhead(pageIndex, scaledMax);
-
             }
             catch (Exception ex)
             {
