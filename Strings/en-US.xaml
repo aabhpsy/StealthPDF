@@ -719,6 +719,12 @@ You can uninstall via Add/Remove Programs at any time.</sys:String>
     <sys:String x:Key="Str_Compress_Checking">Looking at your file…</sys:String>
     <sys:String x:Key="Str_Compress_CheckFailed">Pick a level and StealthPDF will do its best. It keeps your original if it can't make it smaller.</sys:String>
     <sys:String x:Key="Str_Compress_AlreadySmall">This file already looks compressed. StealthPDF will still try, and it will tell you if it can't make it any smaller.</sys:String>
+    <sys:String x:Key="Str_Compress_SizesLead">Where the size goes:</sys:String>
+    <sys:String x:Key="Str_Compress_Size_Images">pictures {0} ({1}%)</sys:String>
+    <sys:String x:Key="Str_Compress_Size_Fonts">fonts {0} ({1}%)</sys:String>
+    <sys:String x:Key="Str_Compress_Size_Content">text and drawings {0} ({1}%)</sys:String>
+    <sys:String x:Key="Str_Compress_Size_Attachments">attached files {0} ({1}%)</sys:String>
+    <sys:String x:Key="Str_Compress_Size_Other">other {0} ({1}%)</sys:String>
     <sys:String x:Key="Str_Compress_ImagesCanShrink">Pictures that can be made smaller: {0} of {1}.</sys:String>
     <sys:String x:Key="Str_Compress_HasUncompressed">Some parts of the file aren't compressed yet.</sys:String>
     <sys:String x:Key="Str_Compress_HasDuplicates">Some parts of the file are stored more than once and can be shared.</sys:String>
@@ -829,6 +835,7 @@ You can uninstall via Add/Remove Programs at any time.</sys:String>
     <sys:String x:Key="Str_Guide_Compress_S2">StealthPDF looks at the file first and tells you if it's already compressed.</sys:String>
     <sys:String x:Key="Str_Guide_Compress_S3">Pick how small you want it, from Light to Smallest.</sys:String>
     <sys:String x:Key="Str_Guide_Compress_S4">Choose where to save the smaller copy. Your original stays as it is.</sys:String>
+    <sys:String x:Key="Str_Guide_Compress_S5">The dialog also shows where the size goes, so you can see whether pictures, fonts or attached files make the file big. Compressing shrinks pictures; fonts and attached files stay as they are.</sys:String>
     <sys:String x:Key="Str_Guide_Compress_Tip">If a level can't make the file smaller, StealthPDF tries a stronger one. If nothing helps, it tells you and saves no new PDF. Tick "Also save a .zip copy" for sites that only take zip files.</sys:String>
     <sys:String x:Key="Str_Guide_Unlock_Title">Remove a password</sys:String>
     <sys:String x:Key="Str_Guide_Unlock_What">Save a copy of a locked PDF that opens, prints and uploads freely.</sys:String>
