@@ -7,6 +7,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using PdfSharpCore.Pdf;
+using StealthPDF.Services;
 
 namespace StealthPDF
 {
@@ -36,6 +37,8 @@ namespace StealthPDF
             public EditTool Tool = EditTool.Select;   // active editing tool, remembered per document
             public int PageIndex;
             public bool IsDirty;
+            // Names this tab's crash-recovery copy (RecoveryStore) while it has unsaved changes.
+            public readonly string RecoveryId = Guid.NewGuid().ToString("N");
             public double ScrollH;
             public double ScrollV;
             public int SearchPageCursor = -1;
@@ -75,6 +78,7 @@ namespace StealthPDF
         // Copy the live working set INTO the session (call before switching away from it).
         private void CaptureSessionState(DocumentSession s)
         {
+            if (ReferenceEquals(s, _active)) FlushPendingRecovery();   // before the live state moves to another tab
             s.Doc            = _doc;
             s.CurrentFile    = _currentFile;
             s.OriginalFile   = _originalFile;
@@ -116,6 +120,7 @@ namespace StealthPDF
         private void SaveDocState(string? path, FitMode fit, double zoom, ViewMode view, int page)
         {
             if (string.IsNullOrEmpty(path) || !System.IO.File.Exists(path)) return;   // skip Untitled/imported
+            if (path!.StartsWith(App.TempDir, StringComparison.OrdinalIgnoreCase)) return;   // our own working copies
             string entry = string.Join("|", path,
                 fit.ToString(),
                 zoom.ToString(System.Globalization.CultureInfo.InvariantCulture),
@@ -259,7 +264,7 @@ namespace StealthPDF
 
             FileNameLabel.Text = System.IO.Path.GetFileName(_active.OriginalFile ?? "");
             _annotationCanvas.Children.Clear();
-            MarkDirty(_isDirty);   // sync the Save button color to this tab's dirty state
+            SyncDirtyIndicator(_isDirty);   // sync the Save button color to this tab's dirty state
             BootstrapDocumentView(_active.PageIndex, autoFit: false);
             SetTool(_active.Tool); // restore this document's active editing tool (and its tool bar)
 
@@ -520,6 +525,7 @@ namespace StealthPDF
 
             try { _doc?.Close(); } catch { }
             _doc = null;
+            RecoveryStore.Delete(s.RecoveryId);   // closed without saving on purpose: nothing to recover
 
             int idx = _sessions.IndexOf(s);
             _sessions.Remove(s);

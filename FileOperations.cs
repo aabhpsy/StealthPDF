@@ -977,8 +977,18 @@ namespace StealthPDF
                 menu.Items.Add(MakeMenuItem(Loc("Str_Menu_ClearList"), (_, _) => App.ClearRecentFiles()));
             }
 
-            menu.PlacementTarget = (UIElement)sender;
-            menu.Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom;
+            // Under the button that opened it; from Search commands (Ctrl+K) that menu item is hidden, so
+            // the list opens over the middle of the window instead.
+            if (sender is UIElement opener && opener.IsVisible)
+            {
+                menu.PlacementTarget = opener;
+                menu.Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom;
+            }
+            else
+            {
+                menu.PlacementTarget = this;
+                menu.Placement = System.Windows.Controls.Primitives.PlacementMode.Center;
+            }
             menu.IsOpen = true;
         }
 
@@ -1188,8 +1198,18 @@ namespace StealthPDF
                 menu.Items.Add(MakeMenuItem(Loc("Str_Lbl_DigitalSig"), (_, _) => OpenSignDialog()));
             }
 
-            menu.PlacementTarget = (UIElement)sender;
-            menu.Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom;
+            // Under the button that opened it; from Search commands (Ctrl+K) that menu item is hidden, so
+            // the list opens over the middle of the window instead.
+            if (sender is UIElement opener && opener.IsVisible)
+            {
+                menu.PlacementTarget = opener;
+                menu.Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom;
+            }
+            else
+            {
+                menu.PlacementTarget = this;
+                menu.Placement = System.Windows.Controls.Primitives.PlacementMode.Center;
+            }
             menu.IsOpen = true;
         }
 

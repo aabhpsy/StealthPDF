@@ -87,6 +87,9 @@ namespace StealthPDF.Services.Compression
 
         /// <summary>True when there is nothing obvious left to win at the chosen level.</summary>
         public bool LooksCompressed => ImagesAboveTarget == 0 && UncompressedStreams == 0 && DuplicateStreams == 0;
+
+        /// <summary>Where the file's bytes go (images, fonts, page content, attachments, other); null if it couldn't be measured.</summary>
+        public SizeBreakdown? Sizes { get; set; }
     }
 
     /// <summary>
@@ -137,6 +140,7 @@ namespace StealthPDF.Services.Compression
                 if (pair.Value.MaxDpi > targetDpi * 1.02 || (options.Grayscale && fmt.Channels == 3)) a.ImagesAboveTarget++;
             }
             (a.UncompressedStreams, a.DuplicateStreams) = StructuralOptimizer.Survey(doc);
+            try { a.Sizes = SizeBreakdown.Measure(doc, a.Bytes); } catch { a.Sizes = null; }   // a nicety, never a failure
             return a;
         }
 

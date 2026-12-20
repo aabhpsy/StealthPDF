@@ -736,6 +736,7 @@ namespace StealthPDF
             TryDeleteDir(Path.Combine(localKp, "tessdata"));   // downloaded language packs + bundled English
             TryDeleteDir(Path.Combine(localKp, "ocr"));        // native Tesseract cache
             TryDeleteDir(TempDir);                              // temp working files
+            TryDeleteDir(Path.Combine(localKp, "Recovery"));    // copies of unsaved work kept for crash recovery
 
             // Legacy temp PDFs that may linger in %TEMP%.
             try
@@ -780,6 +781,7 @@ namespace StealthPDF
         internal static void AddRecentFile(string path)
         {
             if (string.IsNullOrWhiteSpace(path)) return;
+            if (path.StartsWith(TempDir, StringComparison.OrdinalIgnoreCase)) return;   // our own working copies (e.g. restored work)
             var list = GetRecentFiles();
             list.RemoveAll(p => string.Equals(p, path, StringComparison.OrdinalIgnoreCase));
             list.Insert(0, path);

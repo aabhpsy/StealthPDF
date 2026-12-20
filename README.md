@@ -17,11 +17,13 @@ StealthPDF is a free and open-source PDF editor for Windows. It can view, annota
 - Full-text search with highlighted results and drag-select text copy.
 - Outline/bookmark navigation and clickable links.
 - Fit to Width, Fit Page, zoom presets, mouse-wheel zoom, and full-screen mode.
+- Dark pages for reading at night (View > Dark pages, Ctrl+Shift+D): light text on dark paper, photos untouched, files saved and printed unchanged.
 - Recent files on the start screen and Open menu.
 
 ### Menus, toolbar, and shortcuts
 - Traditional **File / Edit / View / Tools / Help** menu bar plus an icon toolbar.
 - Tooltips on toolbar buttons and a keyboard shortcut overlay.
+- Search commands (Ctrl+K): type a few letters to find and run any menu command.
 - Localized UI in multiple languages, including English, English (UK), Nepali, Spanish, Chinese, German, French, Turkish, and Bengali.
 
 ### Annotate, edit, and mark up
@@ -60,6 +62,7 @@ StealthPDF is a free and open-source PDF editor for Windows. It can view, annota
 - Compress PDFs in the app itself: oversized images are downsampled to a target DPI and re-encoded, while text, vectors and page rotation are left untouched.
 - Redact for real: find words, names, emails, phone, card and bank numbers, dates and web addresses, and save a copy with them removed from the file (not just covered), checked by reading it back.
 - Repair damaged PDFs where possible.
+- Remove hidden info before sharing: author, software, dates, XMP metadata, attached files, scripts, editor leftovers and (if you choose) comments, saved as a clean copy.
 - Open password-protected PDFs and save an unlocked/unencrypted copy when permitted.
 - Print with preview and save flattened output.
 
@@ -68,6 +71,7 @@ StealthPDF is a free and open-source PDF editor for Windows. It can view, annota
 - No administrator rights required for normal use or per-user install.
 - Registers as a PDF handler with branded icons when installed.
 - Local-only processing: no account, no telemetry, no phone-home.
+- Unsaved changes survive a crash: a recovery copy is kept on your PC while you edit and offered back on the next start.
 
 ## Portable or installed?
 

@@ -350,6 +350,7 @@ namespace StealthPDF
             if (string.Equals(App.GetSetting("SidebarSide"), "Right", StringComparison.OrdinalIgnoreCase))
                 _sidebarRight = true;
             RestoreToolSettings();   // Draw + Text tool styles carry across sessions
+            InitDarkPages();         // View > Dark pages carries across sessions
             Loaded += (_, _) => AdjustZoomBoxWidth();   // fit the zoom box to the longest localized term
             IndexToolbarButtons();
             OutlineTree.SelectedItemChanged += OutlineTree_SelectedItemChanged;
@@ -438,6 +439,8 @@ namespace StealthPDF
                         RebuildTabStrip();
                     }
                 }
+                // Unsaved work a crash or forced shutdown left behind, offered once the window is up.
+                Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.ApplicationIdle, (Action)OfferRecovery);
 
                 if (App.IsPortable())
                     _portableBadge.Visibility = Visibility.Visible;
