@@ -533,6 +533,7 @@ namespace StealthPDF
                 }
             }
             SaveWindowSettings();
+            ForgetAllRecovery();   // closing normally: the changes were saved or knowingly left
             // Fade the whole app out before it really closes (matches the dialog fade-out).
             e.Cancel = true;
             _fadingOut = true;

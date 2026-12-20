@@ -534,6 +534,13 @@ You can uninstall via Add/Remove Programs at any time.</sys:String>
     <sys:String x:Key="Str_Drop_MergeCancelled">Merge cancelled</sys:String>
     <sys:String x:Key="Str_Dlg_UnsavedCloseAll">Close all documents? Unsaved changes will be lost.</sys:String>
     <sys:String x:Key="Str_Msg_OpenFirst">Open a PDF first.</sys:String>
+    <sys:String x:Key="Str_Recover_Title">Restore unsaved changes</sys:String>
+    <sys:String x:Key="Str_Recover_Prompt">StealthPDF closed before your changes to {0} were saved. Restore them? Yes opens each one in its own tab, still unsaved, so you can check and save it. No deletes them. Cancel asks again next time.</sys:String>
+    <sys:String x:Key="Str_Recover_AndMore"> and {0} more</sys:String>
+    <sys:String x:Key="Str_Recover_Done">Restored unsaved changes in {0} document(s). Save to keep them.</sys:String>
+    <sys:String x:Key="Str_Recover_Partial">Restored {0} of {1} documents. The rest couldn't be opened and will be offered again next time.</sys:String>
+    <sys:String x:Key="Str_Recover_Discarded">Deleted the unsaved changes from last time.</sys:String>
+    <sys:String x:Key="Str_Recover_Untitled">Restored document</sys:String>
     <sys:String x:Key="Str_Dlg_SaveBeforeZip">Save changes before compressing to ZIP?</sys:String>
     <sys:String x:Key="Str_Status_Zipped">Zipped to {0} - {1} (was {2})</sys:String>
     <sys:String x:Key="Str_Err_ZipFailed">Compress to ZIP failed:</sys:String>

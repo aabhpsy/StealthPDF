@@ -439,6 +439,8 @@ namespace StealthPDF
                         RebuildTabStrip();
                     }
                 }
+                // Unsaved work a crash or forced shutdown left behind, offered once the window is up.
+                Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.ApplicationIdle, (Action)OfferRecovery);
 
                 if (App.IsPortable())
                     _portableBadge.Visibility = Visibility.Visible;

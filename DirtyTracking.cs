@@ -30,6 +30,13 @@ namespace StealthPDF
         private void MarkDirty(bool dirty = true)
         {
             _isDirty = dirty;
+            NoteRecoveryDirty(dirty);   // keep (or drop) the crash-recovery copy of unsaved work
+            SyncDirtyIndicator(dirty);
+        }
+
+        // Only the Save button's colour, for a tab switch: nothing was edited, so recovery is left alone.
+        private void SyncDirtyIndicator(bool dirty)
+        {
             if (_saveAsBtnRef != null)
             {
                 if (dirty)

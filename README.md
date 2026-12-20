@@ -70,6 +70,7 @@ StealthPDF is a free and open-source PDF editor for Windows. It can view, annota
 - No administrator rights required for normal use or per-user install.
 - Registers as a PDF handler with branded icons when installed.
 - Local-only processing: no account, no telemetry, no phone-home.
+- Unsaved changes survive a crash: a recovery copy is kept on your PC while you edit and offered back on the next start.
 
 ## Portable or installed?
 
