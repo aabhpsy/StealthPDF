@@ -642,6 +642,11 @@ You can uninstall via Add/Remove Programs at any time.</sys:String>
     <!-- View-mode + full-screen shortcuts -->
     <sys:String x:Key="Str_KS_View">View</sys:String>
     <sys:String x:Key="Str_KS_FullScreen">Full screen</sys:String>
+    <sys:String x:Key="Str_KS_CommandSearch">Search commands</sys:String>
+    <sys:String x:Key="Str_Menu_Help_CommandSearch">Search commands…</sys:String>
+    <sys:String x:Key="Str_Cmd_Title">Search commands</sys:String>
+    <sys:String x:Key="Str_Cmd_Placeholder">Type what you want to do, like compress or rotate</sys:String>
+    <sys:String x:Key="Str_Cmd_None">No command matches. Try another word, or press F1 for the guide.</sys:String>
     <sys:String x:Key="Str_KS_DarkPages">Dark pages on or off</sys:String>
     <sys:String x:Key="Str_FullScreen_Hint">Press F11 or Esc to exit full screen</sys:String>
 

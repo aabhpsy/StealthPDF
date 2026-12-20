@@ -198,6 +198,11 @@ namespace StealthPDF
                 NewDocument();
                 e.Handled = true;
             }
+            else if (e.Key == Key.K && Keyboard.Modifiers == ModifierKeys.Control)
+            {
+                ToggleCommandSearch();   // find and run any menu command by typing
+                e.Handled = true;
+            }
             else if (e.Key == Key.B && Keyboard.Modifiers == ModifierKeys.Control)
             {
                 SidebarToggle_Click(this, e);   // collapse / restore the sidebar
