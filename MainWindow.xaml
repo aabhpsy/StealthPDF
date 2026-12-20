@@ -1153,6 +1153,7 @@
                             <MenuItem Header="{DynamicResource Str_Menu_View_Settings}" Click="SettingsBtn_Click"/>
                         </MenuItem>
                         <MenuItem Header="{DynamicResource Str_Menu_Tools}" WindowChrome.IsHitTestVisibleInChrome="True">
+                            <MenuItem Header="{DynamicResource Str_Menu_Tools_Redact}" Click="Redact_Click"/>
                             <MenuItem Header="{DynamicResource Str_Menu_Tools_Compress}" Click="Compress_Click"/>
                             <MenuItem Header="{DynamicResource Str_Menu_Tools_Unlock}" Click="RemovePassword_Click"/>
                             <MenuItem Header="{DynamicResource Str_Menu_Tools_HiddenInfo}" Click="RemoveHiddenInfo_Click"/>

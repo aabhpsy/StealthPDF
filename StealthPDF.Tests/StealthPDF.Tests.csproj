@@ -31,6 +31,7 @@
     <Compile Include="..\Services\SignatureStore.cs" Link="Services\SignatureStore.cs" />
     <Compile Include="..\Services\PdfSecurity.cs" Link="Services\PdfSecurity.cs" />
     <Compile Include="..\Services\SearchService.cs" Link="Services\SearchService.cs" />
+    <Compile Include="..\Services\Redaction\*.cs" Link="Services\Redaction\%(Filename)%(Extension)" />
     <Compile Include="..\Services\RecoveryStore.cs" Link="Services\RecoveryStore.cs" />
     <Compile Include="..\Services\HiddenInfo.cs" Link="Services\HiddenInfo.cs" />
     <Compile Include="..\Services\DarkPaper.cs" Link="Services\DarkPaper.cs" />
