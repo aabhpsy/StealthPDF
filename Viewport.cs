@@ -411,33 +411,16 @@ namespace StealthPDF
                 }
                 else
                 {
-                    using var docReader = DocLib.Instance.GetDocReader(_currentFile, new PageDimensions(scaledMax, scaledMax));
-                    using var pageReader = docReader.GetPageReader(pageIndex);
-                    width  = pageReader.GetPageWidth();
-                    height = pageReader.GetPageHeight();
-                    var rawBytes = pageReader.GetImage();
-                    if (DarkPaper.Enabled && rawBytes != null && width > 0 && height > 0)
-                        DarkPaper.Apply(rawBytes, width, height, DarkPaper.PictureRects(_currentFile, pageIndex, width, height));
-                    // The temp file has /Rotate stripped so Docnet renders unrotated (no clipping); rotate
-                    // the pixel buffer to match the visual.
-                    if (pgRot != 0)
-                        (rawBytes, width, height) = RotateBitmap(rawBytes, width, height, pgRot);
-                    if (width <= 0 || height <= 0 || rawBytes == null || rawBytes.Length == 0)
+                    var built = RasterizePrimary(_currentFile, pageIndex, scaledMax, pgRot, DarkPaper.Enabled);
+                    if (built == null)
                     {
                         PageImage.Source = null;
                         SetStatus(string.Format(Loc("Str_PageRenderError"), pageIndex + 1));
                         return;
                     }
-                    // Bake the bitmap DPI from the canonical render-dim size (longest side -> 2048 DIP, the
-                    // SAME zoom-independent basis continuous and the secondary tiles use) so the extra pixels
-                    // display within a fixed DIP area regardless of zoom. LayoutTransform supplies the zoom.
-                    double bLongest = Math.Max(1, Math.Max(width, height));
-                    int bw = Math.Max(1, (int)Math.Round(2048.0 * width  / bLongest));
-                    int bh = Math.Max(1, (int)Math.Round(2048.0 * height / bLongest));
-                    var wb = new WriteableBitmap(width, height, 96.0 * width / bw, 96.0 * height / bh, PixelFormats.Bgra32, null);
-                    wb.WritePixels(new Int32Rect(0, 0, width, height), rawBytes, width * 4, 0);
-                    wb.Freeze();
-                    bitmap = wb;
+                    bitmap = built;
+                    width  = built.PixelWidth;
+                    height = built.PixelHeight;
                     CacheRender(_active, pageIndex, scaledMax, pgRot, bitmap);
                 }
 
@@ -481,6 +464,7 @@ namespace StealthPDF
                     RenderPageLinks(pageIndex, dipW, dipH);
                 });
                 _renderedPrimaryPage = pageIndex;
+                QueueReadAhead(pageIndex, scaledMax);
             }
             catch (Exception ex)
             {

@@ -22,6 +22,7 @@ namespace StealthPDF
             SetStatus(Loc(DarkPaper.Enabled ? "Str_DarkPages_On" : "Str_DarkPages_Off"));
 
             // Every cached bitmap was drawn in the other look: drop them all and draw the view again.
+            CancelReadAhead();
             foreach (var s in _sessions) s.RenderCache.Clear();
             ApplyPaperToSlots();
             if (_doc is null) return;
