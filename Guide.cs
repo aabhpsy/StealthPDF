@@ -32,6 +32,7 @@ namespace StealthPDF
                 new("Unlock",    "\uE785", null, true,  () => RemovePassword_Click(this, new RoutedEventArgs())),
                 new("HiddenInfo", "\uE72E", null, true, () => OpenHiddenInfoDialog()),
                 new("Ocr",       "\uEE6F", null, true,  () => OcrPageToClipboard(PageList.SelectedIndex)),
+                new("DarkPages", "\uE708", null, true,  () => { if (!DarkPaper.Enabled) ToggleDarkPages(); }),
                 new("Save",      "\uE74E", null, true,  null),
             };
             if (!fromHere) topics = topics.ConvertAll(t => t with { TryIt = null });

@@ -134,6 +134,9 @@
     <sys:String x:Key="Str_Menu_View_Search">Search…</sys:String>
     <sys:String x:Key="Str_Menu_View_Shortcuts">Keyboard Shortcuts…</sys:String>
     <sys:String x:Key="Str_Menu_View_Settings">Settings…</sys:String>
+    <sys:String x:Key="Str_Menu_View_DarkPages">Dark pages</sys:String>
+    <sys:String x:Key="Str_DarkPages_On">Dark pages on. Saving and printing still use the original look.</sys:String>
+    <sys:String x:Key="Str_DarkPages_Off">Dark pages off.</sys:String>
     <sys:String x:Key="Str_Menu_Tools_Ocr">Recognize text (OCR)</sys:String>
     <sys:String x:Key="Str_Menu_Tools_Compress">Compress PDF…</sys:String>
     <sys:String x:Key="Str_Menu_Tools_Unlock">Remove password…</sys:String>
@@ -662,6 +665,12 @@ You can uninstall via Add/Remove Programs at any time.</sys:String>
     <!-- View-mode + full-screen shortcuts -->
     <sys:String x:Key="Str_KS_View">View</sys:String>
     <sys:String x:Key="Str_KS_FullScreen">Full screen</sys:String>
+    <sys:String x:Key="Str_KS_CommandSearch">Search commands</sys:String>
+    <sys:String x:Key="Str_Menu_Help_CommandSearch">Search commands…</sys:String>
+    <sys:String x:Key="Str_Cmd_Title">Search commands</sys:String>
+    <sys:String x:Key="Str_Cmd_Placeholder">Type what you want to do, like compress or rotate</sys:String>
+    <sys:String x:Key="Str_Cmd_None">No command matches. Try another word, or press F1 for the guide.</sys:String>
+    <sys:String x:Key="Str_KS_DarkPages">Dark pages on or off</sys:String>
     <sys:String x:Key="Str_FullScreen_Hint">Press F11 or Esc to exit full screen</sys:String>
 
     <!-- ── Scan from scanner ──────────────────────────────────────────── -->
@@ -738,6 +747,12 @@ You can uninstall via Add/Remove Programs at any time.</sys:String>
     <sys:String x:Key="Str_Compress_Checking">Looking at your file…</sys:String>
     <sys:String x:Key="Str_Compress_CheckFailed">Pick a level and StealthPDF will do its best. It keeps your original if it can't make it smaller.</sys:String>
     <sys:String x:Key="Str_Compress_AlreadySmall">This file already looks compressed. StealthPDF will still try, and it will tell you if it can't make it any smaller.</sys:String>
+    <sys:String x:Key="Str_Compress_SizesLead">Where the size goes:</sys:String>
+    <sys:String x:Key="Str_Compress_Size_Images">pictures {0} ({1}%)</sys:String>
+    <sys:String x:Key="Str_Compress_Size_Fonts">fonts {0} ({1}%)</sys:String>
+    <sys:String x:Key="Str_Compress_Size_Content">text and drawings {0} ({1}%)</sys:String>
+    <sys:String x:Key="Str_Compress_Size_Attachments">attached files {0} ({1}%)</sys:String>
+    <sys:String x:Key="Str_Compress_Size_Other">other {0} ({1}%)</sys:String>
     <sys:String x:Key="Str_Compress_ImagesCanShrink">Pictures that can be made smaller: {0} of {1}.</sys:String>
     <sys:String x:Key="Str_Compress_HasUncompressed">Some parts of the file aren't compressed yet.</sys:String>
     <sys:String x:Key="Str_Compress_HasDuplicates">Some parts of the file are stored more than once and can be shared.</sys:String>
@@ -848,6 +863,7 @@ You can uninstall via Add/Remove Programs at any time.</sys:String>
     <sys:String x:Key="Str_Guide_Compress_S2">StealthPDF looks at the file first and tells you if it's already compressed.</sys:String>
     <sys:String x:Key="Str_Guide_Compress_S3">Pick how small you want it, from Light to Smallest.</sys:String>
     <sys:String x:Key="Str_Guide_Compress_S4">Choose where to save the smaller copy. Your original stays as it is.</sys:String>
+    <sys:String x:Key="Str_Guide_Compress_S5">The dialog also shows where the size goes, so you can see whether pictures, fonts or attached files make the file big. Compressing shrinks pictures; fonts and attached files stay as they are.</sys:String>
     <sys:String x:Key="Str_Guide_Compress_Tip">If a level can't make the file smaller, StealthPDF tries a stronger one. If nothing helps, it tells you and saves no new PDF. Tick "Also save a .zip copy" for sites that only take zip files.</sys:String>
     <sys:String x:Key="Str_Guide_Unlock_Title">Remove a password</sys:String>
     <sys:String x:Key="Str_Guide_Unlock_What">Save a copy of a locked PDF that opens, prints and uploads freely.</sys:String>
@@ -872,6 +888,13 @@ You can uninstall via Add/Remove Programs at any time.</sys:String>
     <sys:String x:Key="Str_Guide_Ocr_S3">Choose Make a searchable PDF to save a copy you can search with Ctrl+F.</sys:String>
     <sys:String x:Key="Str_Guide_Ocr_S4">Pick the language under Language if the page isn't in English.</sys:String>
     <sys:String x:Key="Str_Guide_Ocr_Tip">English and Nepali work without internet. Other languages download once the first time you pick them, then work offline too.</sys:String>
+    <sys:String x:Key="Str_Guide_DarkPages_Title">Read at night (dark pages)</sys:String>
+    <sys:String x:Key="Str_Guide_DarkPages_What">Show pages as light text on dark paper, easier on the eyes in a dark room.</sys:String>
+    <sys:String x:Key="Str_Guide_DarkPages_Where">View &gt; Dark pages, or press Ctrl+Shift+D.</sys:String>
+    <sys:String x:Key="Str_Guide_DarkPages_S1">Open a PDF and choose View &gt; Dark pages.</sys:String>
+    <sys:String x:Key="Str_Guide_DarkPages_S2">Text and lines turn light on dark paper. Coloured text keeps its colour, and photos stay as they are.</sys:String>
+    <sys:String x:Key="Str_Guide_DarkPages_S3">Choose it again, or press Ctrl+Shift+D, to go back to white paper.</sys:String>
+    <sys:String x:Key="Str_Guide_DarkPages_Tip">Only the screen changes. Saving, printing and exporting always use the page's real colours. A scanned page turns dark as a whole, so its text is easy to read too.</sys:String>
     <sys:String x:Key="Str_Guide_Save_Title">Save your work</sys:String>
     <sys:String x:Key="Str_Guide_Save_What">Keep your changes, save a copy, or save a version nobody can edit.</sys:String>
     <sys:String x:Key="Str_Guide_Save_Where">File &gt; Save, Save As or Save Flattened PDF, or the toolbar button shown here.</sys:String>

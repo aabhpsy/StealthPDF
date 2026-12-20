@@ -198,9 +198,19 @@ namespace StealthPDF
                 NewDocument();
                 e.Handled = true;
             }
+            else if (e.Key == Key.K && Keyboard.Modifiers == ModifierKeys.Control)
+            {
+                ToggleCommandSearch();   // find and run any menu command by typing
+                e.Handled = true;
+            }
             else if (e.Key == Key.B && Keyboard.Modifiers == ModifierKeys.Control)
             {
                 SidebarToggle_Click(this, e);   // collapse / restore the sidebar
+                e.Handled = true;
+            }
+            else if (e.Key == Key.D && Keyboard.Modifiers == (ModifierKeys.Control | ModifierKeys.Shift))
+            {
+                ToggleDarkPages();   // light text on dark paper, on screen only
                 e.Handled = true;
             }
             // Bare-key tool switches. Only when a document is open, no modifier is held, and no

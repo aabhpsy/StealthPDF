@@ -10,6 +10,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this
 
 ### Added
 - **Remove hidden info before sharing.** Tools > Remove hidden info… checks the PDF for things you can't see on the pages (author, software, dates and keywords, XMP details inside the file and its pictures, attached files, scripts and automatic actions, editor leftovers, comments), shows how many of each it found, and saves a clean copy with the ones you tick taken out. Comments stay unless you tick them; the open PDF and the original are never changed. Idea borrowed from Darkline.
+- **Search commands with Ctrl+K.** Type a few letters (compress, rotate, sign...) to find any menu command, see which menu it lives in and its shortcut, and press Enter to run it. Also under Help > Search commands…. The list comes from the menus, so it follows the chosen language. Idea borrowed from Darkline.
+- **Compress shows where the size goes.** The Compress dialog now says how much of the file is pictures, fonts, text and drawings, attached files and other data, biggest first, so you can tell whether compressing will help (it shrinks pictures; fonts and attachments stay). Idea borrowed from Darkline.
+- **Dark pages for reading at night.** View > Dark pages (Ctrl+Shift+D) shows pages as light text on dark paper. Coloured text keeps its colour and photos stay as they are; a scanned page turns dark as a whole so its text is easy to read. Only the screen changes: saving, printing, exporting, thumbnails and OCR use the page's real colours. The choice is remembered. Idea borrowed from Darkline.
 
 ### Changed
 - **OCR speaks plainly.** Every OCR message, progress line and save dialog now uses friendly, translatable wording, the toolbar OCR menu matches Tools > Recognize text (OCR), and when no text is found it tells you how to fix it (usually picking the right language). A searchable PDF with no text found now says so instead of a cheerful "saved".
