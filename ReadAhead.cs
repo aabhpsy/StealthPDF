@@ -56,10 +56,17 @@ namespace StealthPDF
 
         // Called after a primary page is shown. Starts a low-priority background pass for its
         // neighbours; a newer page turn cancels it, and a page already cached is skipped.
-        private void QueueReadAhead(int pageIndex, int scaledMax)
+        // Stops a read-ahead pass whose pages would be thrown away (another tab, a reload, a new look),
+        // so it doesn't hold up the next page that is actually wanted.
+        private void CancelReadAhead()
         {
             _readAheadCts?.Cancel();
             _readAheadCts = null;
+        }
+
+        private void QueueReadAhead(int pageIndex, int scaledMax)
+        {
+            CancelReadAhead();
             if (_doc is null || _currentFile is null || _active is null) return;
             if (_viewMode != ViewMode.Single && _viewMode != ViewMode.TwoPage) return;
             // Zoomed far in, one page bitmap is tens of megabytes: draw it when it's asked for instead.
@@ -109,7 +116,6 @@ namespace StealthPDF
                             if (_viewMode != ViewMode.Single && _viewMode != ViewMode.TwoPage) return;
                             CacheRender(session, page, scaledMax, rot, bmp);
                         }));
-
                     }
                 }
                 catch

@@ -165,6 +165,7 @@ namespace StealthPDF
         // Point the live working set AT the session's state. Pure field assignment - no UI.
         private void ApplySessionState(DocumentSession s)
         {
+            CancelReadAhead();
             _doc            = s.Doc;
             _currentFile    = s.CurrentFile;
             _originalFile   = s.OriginalFile;
