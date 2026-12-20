@@ -267,5 +267,24 @@ namespace StealthPDF.Tests
             Assert.False(a.LooksCompressedAt(150, false));
             Assert.Equal(1, a.ColourImages);
         }
+
+        [Fact]
+        public void Analyze_SaysWhereTheSizeGoes()
+        {
+            const int w = 900, h = 675;
+            var doc = new PdfDocument();
+            AddPageWithImage(doc, AddImage(doc, w, h, Zlib(Pixels(w, h)), "/FlateDecode", null, new PdfName("/DeviceRGB")));
+            string src = Save(doc, "sizes.pdf");
+
+            var a = Engine().Analyze(src, new CompressOptions { TargetDpi = 150 });
+
+            Assert.NotNull(a.Sizes);
+            var s = a.Sizes!;
+            Assert.Equal(new FileInfo(src).Length, s.Total);   // the parts add up to the file
+            Assert.True(s.Images > s.Total / 2, $"images {s.Images} of {s.Total}");
+            Assert.True(s.PageContent > 0);
+            Assert.Equal(0, s.Fonts);
+            Assert.Equal(0, s.Attachments);
+        }
     }
 }

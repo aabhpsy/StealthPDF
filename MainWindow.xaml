@@ -1102,7 +1102,7 @@
                      The Menu sits left, the filename truncates after it. IsHitTestVisibleInChrome
                      keeps the menu clickable inside the WindowChrome caption band. -->
                 <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" WindowChrome.IsHitTestVisibleInChrome="True">
-                    <Menu Background="Transparent" Margin="0,-1,0,0" WindowChrome.IsHitTestVisibleInChrome="True">
+                    <Menu x:Name="MainMenu" Background="Transparent" Margin="0,-1,0,0" WindowChrome.IsHitTestVisibleInChrome="True">
                         <MenuItem Header="{DynamicResource Str_Menu_File}" WindowChrome.IsHitTestVisibleInChrome="True">
                             <MenuItem Header="{DynamicResource Str_Menu_File_New}" Click="New_Click"/>
                             <MenuItem Header="{DynamicResource Str_Menu_File_Open}" Click="Open_Click"/>
@@ -1148,11 +1148,14 @@
                             <MenuItem Header="{DynamicResource Str_Menu_View_ZoomOut}" Click="ZoomOut_Click"/>
                             <MenuItem Header="{DynamicResource Str_Menu_View_Search}" Click="Search_Click"/>
                             <Separator/>
+                            <MenuItem x:Name="MenuView_DarkPages" Header="{DynamicResource Str_Menu_View_DarkPages}" IsCheckable="True" InputGestureText="Ctrl+Shift+D" Click="DarkPages_Click"/>
+                            <Separator/>
                             <MenuItem Header="{DynamicResource Str_Menu_View_Settings}" Click="SettingsBtn_Click"/>
                         </MenuItem>
                         <MenuItem Header="{DynamicResource Str_Menu_Tools}" WindowChrome.IsHitTestVisibleInChrome="True">
                             <MenuItem Header="{DynamicResource Str_Menu_Tools_Compress}" Click="Compress_Click"/>
                             <MenuItem Header="{DynamicResource Str_Menu_Tools_Unlock}" Click="RemovePassword_Click"/>
+                            <MenuItem Header="{DynamicResource Str_Menu_Tools_HiddenInfo}" Click="RemoveHiddenInfo_Click"/>
                             <Separator/>
                             <MenuItem x:Name="MenuTools_Ocr" Header="{DynamicResource Str_Menu_Tools_Ocr}" SubmenuOpened="OcrToolsMenu_Opened">
                                 <MenuItem Header="{DynamicResource Str_Menu_Tools_OcrPage}" Click="Ocr_Click"/>
@@ -1173,6 +1176,7 @@
                         </MenuItem>
                         <MenuItem Header="{DynamicResource Str_Menu_Help}" WindowChrome.IsHitTestVisibleInChrome="True">
                             <MenuItem Header="{DynamicResource Str_Menu_Help_Guide}" InputGestureText="F1" Click="Guide_Click"/>
+                            <MenuItem x:Name="MenuHelp_CommandSearch" Header="{DynamicResource Str_Menu_Help_CommandSearch}" InputGestureText="Ctrl+K" Click="CommandSearch_Click"/>
                             <MenuItem Header="{DynamicResource Str_Menu_View_Shortcuts}" InputGestureText="Ctrl+?" Click="ShortcutHelp_Click"/>
                             <Separator/>
                             <MenuItem Header="{DynamicResource Str_Menu_Help_About}" Click="AboutMenu_Click"/>
@@ -2588,7 +2592,8 @@
                             <DockPanel Margin="0,0,0,4"><TextBlock Text="Middle drag" FontFamily="{DynamicResource UiFont}" FontSize="12" Foreground="{DynamicResource TextSecondary}" Width="120"/><TextBlock Text="{DynamicResource Str_KS_PanView}" FontSize="{DynamicResource Str_KS_FontSize}" Foreground="{DynamicResource TextPrimary}"/></DockPanel>
                             <DockPanel Margin="0,0,0,4"><TextBlock Text="Space + drag" FontFamily="{DynamicResource UiFont}" FontSize="12" Foreground="{DynamicResource TextSecondary}" Width="120"/><TextBlock Text="{DynamicResource Str_KS_PanView}" FontSize="{DynamicResource Str_KS_FontSize}" Foreground="{DynamicResource TextPrimary}"/></DockPanel>
                             <DockPanel Margin="0,0,0,4"><TextBlock Text="Ctrl+B" FontFamily="{DynamicResource UiFont}" FontSize="12" Foreground="{DynamicResource TextSecondary}" Width="120"/><TextBlock Text="{DynamicResource Str_KS_ToggleSidebar}" FontSize="{DynamicResource Str_KS_FontSize}" Foreground="{DynamicResource TextPrimary}"/></DockPanel>
-                            <DockPanel Margin="0,0,0,0"><TextBlock Text="Ctrl+Tab" FontFamily="{DynamicResource UiFont}" FontSize="12" Foreground="{DynamicResource TextSecondary}" Width="120"/><TextBlock Text="{DynamicResource Str_KS_NextTab}" FontSize="{DynamicResource Str_KS_FontSize}" Foreground="{DynamicResource TextPrimary}"/></DockPanel>
+                            <DockPanel Margin="0,0,0,4"><TextBlock Text="Ctrl+Tab" FontFamily="{DynamicResource UiFont}" FontSize="12" Foreground="{DynamicResource TextSecondary}" Width="120"/><TextBlock Text="{DynamicResource Str_KS_NextTab}" FontSize="{DynamicResource Str_KS_FontSize}" Foreground="{DynamicResource TextPrimary}"/></DockPanel>
+                            <DockPanel Margin="0,0,0,0"><TextBlock Text="Ctrl+K" FontFamily="{DynamicResource UiFont}" FontSize="12" Foreground="{DynamicResource TextSecondary}" Width="120"/><TextBlock Text="{DynamicResource Str_KS_CommandSearch}" FontSize="{DynamicResource Str_KS_FontSize}" Foreground="{DynamicResource TextPrimary}"/></DockPanel>
 
                             <TextBlock Text="{DynamicResource Str_KS_View}" Foreground="{DynamicResource Accent}"
                                        FontFamily="{DynamicResource UiFont}" FontSize="11" FontWeight="SemiBold" Margin="0,12,0,4"/>
@@ -2596,7 +2601,8 @@
                             <DockPanel Margin="0,0,0,4"><TextBlock Text="F6" FontFamily="{DynamicResource UiFont}" FontSize="12" Foreground="{DynamicResource TextSecondary}" Width="120"/><TextBlock Text="{DynamicResource Str_View_Single}" FontSize="{DynamicResource Str_KS_FontSize}" Foreground="{DynamicResource TextPrimary}"/></DockPanel>
                             <DockPanel Margin="0,0,0,4"><TextBlock Text="F7" FontFamily="{DynamicResource UiFont}" FontSize="12" Foreground="{DynamicResource TextSecondary}" Width="120"/><TextBlock Text="{DynamicResource Str_View_TwoPage}" FontSize="{DynamicResource Str_KS_FontSize}" Foreground="{DynamicResource TextPrimary}"/></DockPanel>
                             <DockPanel Margin="0,0,0,4"><TextBlock Text="F8" FontFamily="{DynamicResource UiFont}" FontSize="12" Foreground="{DynamicResource TextSecondary}" Width="120"/><TextBlock Text="{DynamicResource Str_View_Grid}" FontSize="{DynamicResource Str_KS_FontSize}" Foreground="{DynamicResource TextPrimary}"/></DockPanel>
-                            <DockPanel Margin="0,0,0,0"><TextBlock Text="F11 / Esc" FontFamily="{DynamicResource UiFont}" FontSize="12" Foreground="{DynamicResource TextSecondary}" Width="120"/><TextBlock Text="{DynamicResource Str_KS_FullScreen}" FontSize="{DynamicResource Str_KS_FontSize}" Foreground="{DynamicResource TextPrimary}"/></DockPanel>
+                            <DockPanel Margin="0,0,0,4"><TextBlock Text="F11 / Esc" FontFamily="{DynamicResource UiFont}" FontSize="12" Foreground="{DynamicResource TextSecondary}" Width="120"/><TextBlock Text="{DynamicResource Str_KS_FullScreen}" FontSize="{DynamicResource Str_KS_FontSize}" Foreground="{DynamicResource TextPrimary}"/></DockPanel>
+                            <DockPanel Margin="0,0,0,0"><TextBlock Text="Ctrl+Shift+D" FontFamily="{DynamicResource UiFont}" FontSize="12" Foreground="{DynamicResource TextSecondary}" Width="120"/><TextBlock Text="{DynamicResource Str_KS_DarkPages}" FontSize="{DynamicResource Str_KS_FontSize}" Foreground="{DynamicResource TextPrimary}"/></DockPanel>
 
                             <TextBlock Text="{DynamicResource Str_KS_Ocr}" Foreground="{DynamicResource Accent}"
                                        FontFamily="{DynamicResource UiFont}" FontSize="11" FontWeight="SemiBold" Margin="0,12,0,4"/>
